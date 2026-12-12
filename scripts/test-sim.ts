@@ -1,6 +1,6 @@
 // 水槽の生き物の動き・カメラ・のぞく判定の確認（npx tsx scripts/test-sim.ts）
 // 数字は docs/SPEC.md 3.1 と見本 app.js の frame / camTarget / zoomIn から。
-import { swayAt, addBubbles, camTransform, createSim, decidePeek, mouth, PEEK, pickDay, setScene, spriteKey, stepSim, tapAt, type Sim } from '../src/tank/sim';
+import { takeBloops, swayAt, addBubbles, camTransform, createSim, decidePeek, mouth, PEEK, pickDay, setScene, spriteKey, stepSim, tapAt, type Sim } from '../src/tank/sim';
 
 const ok = (c: boolean, m: string) => {
   console.log(c ? 'OK:' : 'NG:', m);
@@ -257,4 +257,30 @@ const make = (night = false, day: 'hidden' | 'out' = 'hidden', seed = 1) => {
   let mono = true;
   for (let t = 0; t < 26; t += 0.5) if (swayAt(t + 0.5) < swayAt(t)) mono = false;
   ok(mono, '片道の間はなめらかに一方向');
+}
+
+// ポコッ（音）：泡が出たら鳴らす数を数える。生き物が見えているときは 3〜9秒に一度、小さく鳴らす
+{
+  const s = make(false, 'out');
+  s.pendingBloops = 0;
+  addBubbles(s, 90, 100, 3);
+  ok(s.pendingBloops === 3, '泡3つで、ポコッを3つ鳴らす予定になる');
+  const times: number[] = [];
+  let last = s.quietBloops;
+  for (let i = 0; i < 60 * 60; i++) {
+    stepSim(s, 1 / 60);
+    if (s.quietBloops > last) times.push(s.T);
+    last = s.quietBloops;
+  }
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  ok(gaps.length >= 6 && gaps.every((g) => g >= 2.95 && g <= 9.05), `見えているときは 3〜9秒に一度（${gaps.map((g) => g.toFixed(1)).join(', ')}）`);
+  const h = make(false, 'hidden');
+  for (let i = 0; i < 60 * 30; i++) stepSim(h, 1 / 60);
+  ok(h.quietBloops === 0, '巣穴の中で見えないときは、小さなポコッは鳴らさない');
+}
+{
+  const s = make(false, 'out');
+  addBubbles(s, 90, 100, 2);
+  const n0 = s.pendingBloops;
+  ok(takeBloops(s) === n0 && s.pendingBloops === 0, '鳴らす予定のポコッを受けとると 0 に戻る');
 }

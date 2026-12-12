@@ -40,6 +40,9 @@ export type Sim = {
   parts: Particle[];
   bubbles: Bubble[];
   emitted: number; // 泡を出した回数（テスト用）
+  pendingBloops: number; // まだ鳴らしていない泡のポコッの数（画面側で最大3つ鳴らして0に戻す）
+  bloopT: number; // 次の小さなポコッまで
+  quietBloops: number; // 小さなポコッを鳴らした回数（画面側は増えたら鳴らす）
   // 毎フレームの結果
   sy: number; // 呼吸の縦の伸び
   tx: number; // 生き物の絵の左上（画面のピクセル、カメラの前）
@@ -125,6 +128,9 @@ export function createSim(o: { W: number; H: number; seed: number; reduce: boole
     parts: [],
     bubbles: [],
     emitted: 0,
+    pendingBloops: 0,
+    bloopT: 0,
+    quietBloops: 0,
     sy: 1,
     tx: 0,
     ty: 0,
@@ -149,6 +155,7 @@ export function addBubbles(s: Sim, x: number, y: number, n: number) {
   'worklet';
   for (let i = 0; i < n; i++) s.bubbles.push({ x: x + (rand(s) - 0.5) * 4, y: y - i * 3, vy: 7 + rand(s) * 5, p: rand(s) * 6.28, big: rand(s) < 0.4 });
   s.emitted++;
+  s.pendingBloops += n;
 }
 
 export function mouth(s: Sim): [number, number] {
@@ -239,6 +246,12 @@ export function stepSim(s: Sim, dt: number) {
     s.tx = s.x * s.s;
     s.ty = (s.floorY + 8 - 22) * s.s;
   }
+  // 生き物が見えているときは、ときどき小さくポコッ（見本：3〜9秒に一度）
+  s.bloopT -= dt;
+  if (s.bloopT <= 0) {
+    s.bloopT = 3 + rand(s) * 6;
+    if (s.e > 0.5) s.quietBloops++;
+  }
   // カメラ
   const tg = camTarget(s);
   const k = s.reduce ? 1 : 1 - Math.exp(-dt * FOLLOW);
@@ -262,6 +275,14 @@ export function stepSim(s: Sim, dt: number) {
     b.x += Math.sin(s.T * 5 + b.p) * 0.12 * f;
     if (b.y < 3) s.bubbles.splice(i, 1);
   }
+}
+
+// 鳴らす予定のポコッの数を受けとって、0 に戻す（画面側が毎フレーム呼ぶ）
+export function takeBloops(s: Sim) {
+  'worklet';
+  const n = s.pendingBloops;
+  s.pendingBloops = 0;
+  return n;
 }
 
 // 画面の座標で、どこをタップしたか

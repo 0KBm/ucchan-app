@@ -11,6 +11,7 @@ import { demoDays, demoToday } from './demo';
 import { localDate } from './dates';
 import { hm, todOf } from './logic/day';
 import { growthOf, recentXpPerDay, type Growth } from './logic/growth';
+import { Sound } from './audio/sound';
 import { DEFAULT_SETTINGS, WATER_GOAL, emptyDay, type Creature, type DayRecord, type RelaxLog, type Settings, type Tod, type WaterFrom } from './model';
 
 type Ctx = {
@@ -108,6 +109,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (Platform.OS !== 'web') await registerBackground();
     })();
   }, [refresh]);
+
+  // 音：起動時に用意し、設定の「水の中の音」に合わせる
+  useEffect(() => {
+    if (!ready) return;
+    Sound.init();
+    Sound.setEnabled(settings.ambient);
+  }, [ready, settings.ambient]);
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setSettings((s) => {

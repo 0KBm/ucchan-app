@@ -15,6 +15,7 @@ import PixelView from '../pixel/PixelView';
 import { pebble, tankSize } from '../pixel/tank';
 import { DAY_OUT_CHANCE, PEEK, decidePeek } from '../tank/sim';
 import { itemByKey } from '../content/items';
+import { Sound } from '../audio/sound';
 
 const TOD_TOAST: Record<Tod, string> = { morning: '朝', day: '昼', evening: '夕方', night: '夜：{N}が川底を歩きます' };
 const FADE = 400; // カードが消える・出る（見本 .4s）
@@ -79,7 +80,11 @@ export default function TankScreen() {
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
-      return () => setFocused(false);
+      Sound.setScene('tank'); // 水の中の音：いきものでは 0.22、ほかのタブでは 0.12
+      return () => {
+        setFocused(false);
+        Sound.setScene('other');
+      };
     }, []),
   );
   const prevApp = useRef(AppState.currentState);
@@ -156,6 +161,8 @@ export default function TankScreen() {
     }
   };
 
+  const onSound = useCallback((kind: 'bubbles' | 'quiet', n: number) => (kind === 'bubbles' ? Sound.bubbles(n) : Sound.quiet()), []);
+
   const onDrink = () => {
     const r = drink('app');
     if (r === 'enough') {
@@ -197,7 +204,7 @@ export default function TankScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.tank }}>
       <View style={StyleSheet.absoluteFill} accessible accessibilityLabel={`水槽。${a11yState}`}>
-        <TankView ref={tank} W={W} H={H} tod={tod} day={day} sceneId={sceneId} murk={murkOf(count)} reduce={reduce} active={focused && appActive} seed={seed} onTap={onTap} />
+        <TankView ref={tank} W={W} H={H} tod={tod} day={day} sceneId={sceneId} murk={murkOf(count)} reduce={reduce} active={focused && appActive} seed={seed} onTap={onTap} onSound={onSound} />
       </View>
 
       {/* のぞくボタン */}

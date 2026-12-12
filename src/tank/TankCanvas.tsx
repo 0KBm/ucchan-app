@@ -9,7 +9,7 @@ import type { DayPlace, Tod } from '../model';
 import { TANK } from '../pixel/tank';
 import { tankImages } from './images';
 import { drawScene, type DrawImages } from './draw';
-import { addBubbles, createSim, mouth, setScene, stepSim, tapAt, tapCreature, zoomIn, type Sim } from './sim';
+import { addBubbles, createSim, mouth, setScene, stepSim, takeBloops, tapAt, tapCreature, zoomIn, type Sim } from './sim';
 
 export type TapKind = 'creature-peek' | 'creature-walk' | 'burrow';
 
@@ -32,12 +32,13 @@ type Props = {
   active: boolean; // 画面が見えているときだけ動かす
   seed: number;
   onTap: (k: TapKind) => void;
+  onSound?: (kind: 'bubbles' | 'quiet', n: number) => void; // 泡のポコッ・ときどきのポコッ
   ref?: Ref<TankHandle>;
 };
 
 const EMPTY = createPicture(() => {});
 
-export default function TankCanvas({ W, H, tod, day, sceneId, murk, reduce, active, seed, onTap, ref }: Props) {
+export default function TankCanvas({ W, H, tod, day, sceneId, murk, reduce, active, seed, onTap, onSound, ref }: Props) {
   const sim = useSharedValue<Sim | null>(null);
   const tick = useSharedValue(0);
   const murkSV = useSharedValue(murk);
@@ -80,6 +81,14 @@ export default function TankCanvas({ W, H, tod, day, sceneId, murk, reduce, acti
     return { bg: t.bg, shafts: t.shafts, frames: t.frames, SW: t.SW, surfHi: TANK[tod].surfHi };
   }, [AH, tod]);
 
+  // 音（JS スレッドで鳴らす）
+  const onSoundRef = useRef(onSound);
+  useEffect(() => {
+    onSoundRef.current = onSound;
+  }, [onSound]);
+  const sound = (kind: 'bubbles' | 'quiet', n: number) => onSoundRef.current?.(kind, n);
+  const lastQuiet = useSharedValue(0);
+
   const fc = useFrameCallback((info) => {
     'worklet';
     const s = sim.value;
@@ -87,6 +96,12 @@ export default function TankCanvas({ W, H, tod, day, sceneId, murk, reduce, acti
     const dt = Math.min(0.05, (info.timeSincePreviousFrame ?? 16) / 1000);
     stepSim(s, dt);
     tick.value = s.T;
+    const nb = takeBloops(s);
+    if (nb > 0) scheduleOnRN(sound, 'bubbles', nb);
+    if (s.quietBloops !== lastQuiet.value) {
+      lastQuiet.value = s.quietBloops;
+      scheduleOnRN(sound, 'quiet', 1);
+    }
   }, false);
   useEffect(() => {
     fc.setActive(active);

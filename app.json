@@ -51,7 +51,15 @@
       ],
       "expo-notifications",
       "expo-background-task",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ]
     ],
     "scheme": "taicho",
     "experiments": {
