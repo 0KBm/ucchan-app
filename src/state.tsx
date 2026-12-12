@@ -1,18 +1,19 @@
 // アプリ全体の状態：設定・日ごとの記録・生き物・予報。画面どうしで共有する。
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import type { Forecast } from './forecast';
+import type { Forecast, WeatherSnapshot } from './forecast';
 import { buildForecast } from './collect';
 import { healthExpected } from './health';
-import { loadCreature, loadDays, loadForecast, loadSettings, saveCreature, saveDays, saveSettings } from './storage';
-import { ensurePermission, scheduleAll } from './notify';
+import { loadCreature, loadDays, loadForecast, loadSettings, loadWeather, saveCreature, saveDays, saveSettings } from './storage';
+import { ensurePermission, hasPermission, scheduleAll } from './notify';
 import { registerBackground } from './background';
 import { demoDays, demoToday } from './demo';
 import { localDate } from './dates';
-import { hm, todOf } from './logic/day';
+import { condOf, hm, todOf } from './logic/day';
+import { sleepWords } from './logic/detail';
 import { growthOf, recentXpPerDay, type Growth } from './logic/growth';
 import { Sound } from './audio/sound';
-import { DEFAULT_SETTINGS, WATER_GOAL, emptyDay, type Creature, type DayRecord, type RelaxLog, type Settings, type Tod, type WaterFrom } from './model';
+import { DEFAULT_SETTINGS, WATER_GOAL, emptyDay, type Cond, type Creature, type DayRecord, type RelaxLog, type Settings, type Tod, type WaterFrom } from './model';
 
 type Ctx = {
   ready: boolean;
@@ -25,10 +26,13 @@ type Ctx = {
   creature: Creature;
   growth: Growth;
   forecast: Forecast | null;
+  weather: WeatherSnapshot | null;
+  todayCond: { cond: Cond; why: string }; // きょうの体調（予報と睡眠から）
   demo: boolean; // 体のデータがデモ（Expo Go・Web）
   busy: boolean;
   notice: string;
   refresh: () => Promise<void>;
+  askNotifications: () => Promise<boolean>; // 初回の流れ：通知の許可を聞いて、朝の予報を組む
   drink: (from?: WaterFrom) => 'added' | 'enough';
   addRelax: (log: RelaxLog) => void;
   keepFind: () => void;
@@ -66,6 +70,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [stored, setStored] = useState<Record<string, DayRecord>>({}); // アプリで入った記録
   const [creature, setCreature] = useState<Creature>(() => demoCreature(new Date()));
   const [forecast, setForecast] = useState<Forecast | null>(null);
+  const [weather, setWeather] = useState<WeatherSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const storedRef = useRef<Record<string, DayRecord>>({});
@@ -73,10 +78,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     setBusy(true);
     try {
-      const { forecast: f } = await buildForecast();
+      const { forecast: f, weather: w } = await buildForecast();
       setForecast(f);
+      setWeather(w);
+      // 通知は許可されているときだけ組む（許可を聞くのは初回の流れ）
       if (Platform.OS !== 'web') {
-        const ok = await ensurePermission();
+        const ok = await hasPermission();
         if (ok) await scheduleAll(f, await loadSettings());
         setNotice(ok ? '' : '通知がオフです。「設定」アプリの「通知」から許可すると、朝の予報と水のお知らせが届きます。');
       }
@@ -89,7 +96,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [s, d, c, f] = await Promise.all([loadSettings(), loadDays(), loadCreature(), loadForecast()]);
+      const [s, d, c, f, w] = await Promise.all([loadSettings(), loadDays(), loadCreature(), loadForecast(), loadWeather()]);
+      if (w) setWeather(w);
       setSettings(s);
       // 開いた日を記録（開かなかった日は苔が少しつく）
       const t = localDate(new Date());
@@ -147,6 +155,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [putToday, today],
   );
 
+  const askNotifications = useCallback(async () => {
+    if (Platform.OS === 'web') return false;
+    const ok = await ensurePermission();
+    if (ok && forecast) await scheduleAll(forecast, await loadSettings());
+    setNotice(ok ? '' : '通知がオフです。「設定」アプリの「通知」から許可すると、朝の予報と水のお知らせが届きます。');
+    return ok;
+  }, [forecast]);
+
   const addRelax = useCallback((log: RelaxLog) => void putToday((r) => ({ ...r, relax: [...r.relax, log] })), [putToday]);
 
   const keepFind = useCallback(() => {
@@ -175,6 +191,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [demo, stored, today]);
 
   const todayRec = days[days.length - 1];
+  const todayCond = useMemo(() => {
+    const st = (k: string) => forecast?.cards.find((c) => c.key === k)?.status ?? 'collecting';
+    return {
+      cond: condOf({ autonomic: st('autonomic'), dizzy: st('dizzy'), sleepH: todayRec.sleepH }),
+      why: todayRec.condWhy ?? (todayRec.sleepH ? sleepWords(todayRec.sleepH) : 'いつも通り'),
+    };
+  }, [forecast, todayRec]);
   const growth = useMemo(() => growthOf(creature.xp, recentXpPerDay(days.slice(0, -1))), [creature.xp, days]);
   const tod: Tod = settings.devTod === 'auto' ? todOf(now.getHours()) : settings.devTod;
 
@@ -193,10 +216,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     creature: creatureView,
     growth,
     forecast,
+    weather,
+    todayCond,
     demo,
     busy,
     notice,
     refresh,
+    askNotifications,
     drink,
     addRelax,
     keepFind,

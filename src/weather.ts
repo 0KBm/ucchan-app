@@ -6,9 +6,10 @@ import { localDate } from './dates';
 // 位置情報が使えないときの場所（必要なら書き換える）
 export const FALLBACK = { latitude: 35.339, longitude: 139.49, name: '藤沢市' };
 
-async function where() {
+// ask：許可をまだ聞いていなければ聞く（初回の流れだけ true。ふだんは聞かずに、許可がなければ藤沢市）
+async function where(ask = false) {
   try {
-    const perm = await Location.requestForegroundPermissionsAsync();
+    const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
     if (perm.status !== 'granted') return FALLBACK;
     const pos = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }));
     let name = '現在地';
@@ -32,8 +33,8 @@ type OM = {
   };
 };
 
-export async function getWeather(): Promise<WeatherSnapshot | null> {
-  const p = await where();
+export async function getWeather(ask = false): Promise<WeatherSnapshot | null> {
+  const p = await where(ask);
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${p.latitude.toFixed(3)}&longitude=${p.longitude.toFixed(3)}` +
     `&hourly=pressure_msl,temperature_2m,apparent_temperature,relative_humidity_2m&timezone=auto&forecast_days=2`;
@@ -60,7 +61,11 @@ export async function getWeather(): Promise<WeatherSnapshot | null> {
   const temps = pick(H.temperature_2m, todayIdx);
   const app = pick(H.apparent_temperature, todayIdx);
   const hum = pick(H.relative_humidity_2m, dayIdx.length ? dayIdx : todayIdx);
+  // きょう0時〜24時の気圧（くわしくのグラフ）
+  const i00 = H.time.indexOf(`${today}T00:00`);
+  const p24 = i00 >= 0 ? H.pressure_msl.slice(i00, i00 + 25) : [];
   return {
+    pressure24: p24.length === 25 ? p24 : undefined,
     source: 'open-meteo',
     place: p.name,
     pressureNowHpa: next[0],

@@ -14,6 +14,15 @@ export const setupNotificationHandler = () =>
     }),
   });
 
+// 許可されているか（聞かない）
+export async function hasPermission() {
+  try {
+    return (await Notifications.getPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
+}
+
 export async function ensurePermission() {
   const cur = await Notifications.getPermissionsAsync();
   if (cur.granted) return true;

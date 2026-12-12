@@ -24,6 +24,7 @@ export type WeatherSnapshot = {
   apparentMaxC: number; // 体感の最高気温
   humidityMeanPct: number;
   phonePressureHpa?: number | null; // iPhoneの気圧計（その場の気圧）
+  pressure24?: number[]; // きょう0時〜24時の海面気圧（1時間ごと25個。くわしくのグラフ用）
 };
 
 export type Status = 'good' | 'fair' | 'caution' | 'info' | 'collecting';

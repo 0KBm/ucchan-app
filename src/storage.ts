@@ -1,6 +1,6 @@
 // 端末の中だけに保存する（AsyncStorage）。健康の数字は外に出さない。
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Forecast } from './forecast';
+import type { Forecast, WeatherSnapshot } from './forecast';
 import { DEFAULT_SETTINGS, type Creature, type DayRecord, type Settings } from './model';
 
 const KEY = {
@@ -9,6 +9,7 @@ const KEY = {
   days: 'days:v1',
   creature: 'creature:v1',
   forecast: 'forecast:v1',
+  weather: 'weather:v1',
 };
 
 const read = async <T,>(k: string): Promise<T | null> => {
@@ -41,3 +42,6 @@ export const saveCreature = (c: Creature) => write(KEY.creature, c);
 
 export const loadForecast = () => read<Forecast>(KEY.forecast);
 export const saveForecast = (f: Forecast) => write(KEY.forecast, f);
+
+export const loadWeather = () => read<WeatherSnapshot>(KEY.weather);
+export const saveWeather = (w: WeatherSnapshot) => write(KEY.weather, w);

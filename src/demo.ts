@@ -37,6 +37,8 @@ export const demoWeather = (): WeatherSnapshot => ({
   tempMaxC: 10,
   apparentMaxC: 6,
   humidityMeanPct: 30,
+  // 見本のグラフと同じ24時間（朝に気圧が下がる）
+  pressure24: [1014.2, 1014, 1013.7, 1013.3, 1012.7, 1011.8, 1010.6, 1009.4, 1008.5, 1008, 1007.8, 1007.9, 1008.1, 1008.4, 1008.7, 1009, 1009.3, 1009.5, 1009.7, 1009.9, 1010, 1010.1, 1010.2, 1010.3, 1010.3],
 });
 
 // ---- デモの日々（見本 app.js の dayData を写したもの）。カレンダーと記録の見本に使う ----
@@ -71,7 +73,7 @@ export function demoDay(d: Date): DayRecord {
   const condWhy =
     cond < 0 ? ['睡眠 5時間台', '気圧が下がった', '心拍変動が低め'][h1 % 3] : cond > 0 ? ['よく眠れた', '心拍変動が高め'][h1 % 2] : ['いつも通り', '睡眠 6時間台'][h1 % 2];
   const sleepH = condWhy === '睡眠 5時間台' ? 5.3 : cond > 0 ? 7.4 : condWhy === '睡眠 6時間台' ? 6.5 : 6.9;
-  const rec: DayRecord = { date: localDate(d), water: waters(3), relax: [], outings: [], sleepH, daylightMin: 12, cond, condWhy, opened: true, demo: true };
+  const rec: DayRecord = { date: localDate(d), water: waters(3), relax: [], outings: [], sleepH, daylightMin: 12, cond, condWhy, opened: d.getDate() % 5 !== 0, demo: true }; // 5の倍数の日は開かなかった（苔の見本）
   if (care === 2) {
     const k = h2 % 3;
     if (k === 0) rec.relax = [relax('slow', 5, '22:10')];
