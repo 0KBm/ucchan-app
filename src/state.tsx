@@ -41,7 +41,7 @@ export const useApp = () => {
 };
 
 // デモのときの生き物（見本の名前カードと同じ：Lv.4・64%・けさ小石が届いている）
-const demoCreature = (today: Date): Creature => ({ xp: 512, bornOn: localDate(new Date(today.getTime() - 6 * 86400000)), items: [], pendingFind: 'pebble' });
+const demoCreature = (today: Date): Creature => ({ xp: 512, bornOn: localDate(new Date(today.getTime() - 6 * 86400000)), items: [], pendingFind: 'pebble', pendingLine: 'よく眠れたので、遠くの浅瀬まで。' });
 
 const useNow = () => {
   const [now, setNow] = useState(() => new Date());
@@ -135,7 +135,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const keepFind = useCallback(() => {
     setCreature((c) => {
       if (!c.pendingFind) return c;
-      const n = { ...c, items: c.items.includes(c.pendingFind) ? c.items : [...c.items, c.pendingFind], pendingFind: null };
+      const n = { ...c, items: c.items.includes(c.pendingFind) ? c.items : [...c.items, c.pendingFind], pendingFind: null, pendingLine: undefined };
       saveCreature(n);
       return n;
     });

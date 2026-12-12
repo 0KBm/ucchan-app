@@ -1,42 +1,158 @@
-// いきもの（水槽）。Phase 1 は水槽の絵のかわりに色だけ。絵と生き物は Phase 2 で入る。
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+// いきもの（水槽）。水槽の絵と生き物は src/tank/、ここは上に重なるカードと、のぞく・もどるの流れ。
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, AppState, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useFocusEffect } from 'expo-router';
 import { useApp } from '../state';
-import { Glass, Pill, success, tap, useToast } from '../components';
+import { Glass, Pill, soft, success, tap, useToast } from '../components';
 import { Drop, NewsIcon, PressureIcon, TodIcon, ZukanIcon } from '../icons';
 import { todayLine } from '../logic/line';
 import { C, R, SPACE, T } from '../theme';
-import { TODS, WATER_GOAL, type Tod } from '../model';
+import { TODS, WATER_GOAL, type DayPlace, type Tod } from '../model';
+import TankView, { type TankHandle, type TapKind } from '../tank/TankView';
+import PixelView from '../pixel/PixelView';
+import { pebble, tankSize } from '../pixel/tank';
+import { DAY_OUT_CHANCE, PEEK, decidePeek } from '../tank/sim';
+import { itemByKey } from '../content/items';
 
-// 水の色（見本 tank.js の TANK の water と gravel）。Phase 2 でドット絵に置きかえる。
-const WATER: Record<Tod, { water: [string, string, string, string]; gravel: string }> = {
-  morning: { water: ['#29484a', '#1d393b', '#142b2e', '#0c1c1f'], gravel: '#38352f' },
-  day: { water: ['#2e5355', '#214244', '#173133', '#0e2023'], gravel: '#3b3831' },
-  evening: { water: ['#3e3b30', '#2c2b25', '#1d2020', '#121718'], gravel: '#39322b' },
-  night: { water: ['#152234', '#101b2a', '#0b1420', '#070d15'], gravel: '#1e2128' },
-};
 const TOD_TOAST: Record<Tod, string> = { morning: '朝', day: '昼', evening: '夕方', night: '夜：{N}が川底を歩きます' };
+const FADE = 400; // カードが消える・出る（見本 .4s）
 
-// 水のにごり：茶色の層の不透明度 = (4 − 飲んだ回数) / 4、1.4秒かけて変わる
-const MURK = 'rgba(98,96,58,0.38)';
+// 水のにごり：茶色の層の不透明度 = (4 − 飲んだ回数) / 4
 const murkOf = (n: number) => Math.max(0, Math.min(1, (4 - n) / 4));
 
+// Web で確かめるとき、見本と同じく #out #hidden #shy #noshy で状態を決められる
+const forced = Platform.OS === 'web' && typeof location !== 'undefined' ? location.hash.slice(1) : '';
+const pickDay = (): DayPlace => (forced === 'out' ? 'out' : forced === 'hidden' || forced === 'shy' || forced === 'noshy' ? 'hidden' : Math.random() < DAY_OUT_CHANCE ? 'out' : 'hidden');
+
 export default function TankScreen() {
-  const { settings, todayRec, growth, creature, forecast, tod, drink, updateSettings } = useApp();
+  const { settings, todayRec, growth, creature, forecast, tod, drink, updateSettings, keepFind } = useApp();
   const toast = useToast();
   const ins = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width: W, height: H } = useWindowDimensions();
+  const reduce = useReducedMotion();
   const top = Math.max(ins.top, SPACE.topMin) + 8;
+  const { s, floorY } = tankSize(W, H);
+  const name = settings.name;
+  const night = tod === 'night';
   const count = todayRec.water.length;
   const line = todayLine(forecast);
-  const P = WATER[tod];
+  const [seed] = useState(() => (Math.random() * 4294967296) >>> 0);
+  const [rng] = useState(() => ({ seed: (Math.random() * 4294967296) >>> 0 }));
 
-  const [murk] = useState(() => new Animated.Value(murkOf(count)));
+  // 昼の居場所（巣穴の中 70%／入り口で休む 30%）：時間帯が変わったとき・アプリを開いたときに決める
+  const [day, setDay] = useState<DayPlace>(pickDay);
+  const tank = useRef<TankHandle>(null);
+  const [zoom, setZoom] = useState(false);
+  const [cap, setCap] = useState('');
+  const emerged = useRef(false);
+  const lastShyAt = useRef<number | null>(null);
+  const capT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shyT = useRef<ReturnType<typeof setInterval> | null>(null);
+  const clearTimers = () => {
+    if (capT.current) clearTimeout(capT.current);
+    if (shyT.current) clearInterval(shyT.current);
+  };
+
+  const [sceneId, setSceneId] = useState(0); // 増えるたびに水槽の場面を決め直す
+  const resetScene = useCallback(() => {
+    clearTimers();
+    emerged.current = false;
+    setZoom(false);
+    setCap('');
+    setDay(pickDay());
+    setSceneId((n) => n + 1);
+  }, []);
+  const prevTod = useRef(tod);
   useEffect(() => {
-    Animated.timing(murk, { toValue: murkOf(count), duration: 1400, useNativeDriver: true }).start();
-  }, [count, murk]);
+    if (prevTod.current === tod) return;
+    prevTod.current = tod;
+    resetScene();
+  }, [tod, resetScene]);
+
+  // 見えているときだけ動かす（タブを離れたとき・アプリが裏に回ったときは止める）
+  const [focused, setFocused] = useState(true);
+  const [appActive, setAppActive] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+  const prevApp = useRef(AppState.currentState);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      setAppActive(st === 'active');
+      // 裏から戻ってきたとき（＝アプリを開いたとき）に場面を決め直す。通知センターを下ろしただけでは決め直さない
+      if (st === 'active' && prevApp.current === 'background') resetScene();
+      prevApp.current = st;
+    });
+    return () => sub.remove();
+  }, [resetScene]);
+  useEffect(() => () => clearTimers(), []);
+
+  // カードを消す・出す
+  const [fade] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(fade, { toValue: zoom ? 1 : 0, duration: reduce ? 0 : FADE, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [zoom, fade, reduce]);
+  const cardsOpacity = fade.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+
+  // ---- のぞく ----
+  const zoomIn = () => {
+    if (zoom) return;
+    soft();
+    setZoom(true);
+    tank.current?.zoomIn();
+    clearTimers();
+    if (night) return setCap(`${name}は夜のさんぽ中`);
+    if (day === 'out') return setCap(`${name}は巣穴の入り口で休んでいます`);
+    setCap('そっと近づいています…');
+    const now = Date.now() / 1000;
+    const r = forced === 'shy' ? 'shy' : forced === 'noshy' ? 'emerge' : decidePeek(rng, lastShyAt.current, now);
+    capT.current = setTimeout(() => {
+      if (r === 'shy') {
+        setCap('奥で休んでいるみたい。泡だけ見えます');
+        lastShyAt.current = now;
+        let n = 0;
+        shyT.current = setInterval(() => {
+          tank.current?.bubbles(87 + Math.random() * 6, floorY - 15, 1 + (n % 2));
+          if (++n >= PEEK.shyBubbles && shyT.current) clearInterval(shyT.current);
+        }, PEEK.shyEvery * 1000);
+      } else {
+        tank.current?.setEmerge(true);
+        emerged.current = true;
+        setCap(`${name}が顔を出しました`);
+      }
+    }, PEEK.emergeAfter * 1000);
+  };
+  const zoomOut = () => {
+    tap();
+    clearTimers();
+    const was = !night && emerged.current && day === 'hidden';
+    if (!night && day === 'hidden') {
+      tank.current?.setEmerge(false);
+      emerged.current = false;
+    }
+    setCap(was ? `${name}は巣穴にもどりました` : '');
+    capT.current = setTimeout(
+      () => {
+        setZoom(false);
+        tank.current?.zoomOut();
+      },
+      was ? PEEK.backDelay * 1000 : 0,
+    );
+  };
+
+  const onTap = (k: TapKind) => {
+    if (k === 'burrow') return zoomIn();
+    if (k === 'creature-peek') {
+      tap();
+      if (zoom) setCap('パクッ。水の揺れに反応しました');
+      else toast('パクッ');
+    }
+  };
 
   const onDrink = () => {
     const r = drink('app');
@@ -46,6 +162,7 @@ export default function TankScreen() {
       return;
     }
     success();
+    tank.current?.mouthBubbles(4, -6);
     toast(count + 1 >= 4 ? '水槽が澄みました' : '水を足しました');
   };
 
@@ -53,33 +170,62 @@ export default function TankScreen() {
     tap();
     const n = TODS[(TODS.indexOf(tod) + 1) % 4];
     updateSettings({ devTod: n });
-    toast(TOD_TOAST[n].replace('{N}', settings.name));
+    toast(TOD_TOAST[n].replace('{N}', name));
   };
+
+  // 朝の拾いものカード（朝だけ。しまうと消える）
+  const item = creature.pendingFind ? itemByKey(creature.pendingFind) : undefined;
+  const showPick = !!item && tod === 'morning';
+  const [pickAnim] = useState(() => new Animated.Value(1));
+  const keep = () => {
+    tap();
+    Animated.timing(pickAnim, { toValue: 0, duration: reduce ? 0 : 450, useNativeDriver: Platform.OS !== 'web' }).start(() => {
+      keepFind();
+      pickAnim.setValue(1);
+    });
+    toast('図鑑にしまいました');
+  };
+
+  // のぞくボタンの位置（巣穴の上。夜は画面の横中央）
+  const peekLabel = night || day === 'out' ? '近くで見る' : 'そっとのぞく';
+  const peekX = night ? W / 2 : 90 * s;
+  const peekY = (floorY - (night ? 34 : day === 'out' ? 22 : 31)) * s - 52;
+  const a11yState = night ? `${name}は川底を歩いています` : day === 'out' ? `${name}は巣穴の入り口で休んでいます` : `${name}は巣穴で休んでいます`;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.tank }}>
-      {/* 水と川底（Phase 2 でドット絵になる） */}
-      <LinearGradient colors={P.water} style={StyleSheet.absoluteFill} />
-      <View style={{ position: 'absolute', left: 0, right: 0, top: Math.round(height * 0.64), bottom: 0, backgroundColor: P.gravel }} />
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: MURK, opacity: murk }]} />
+      <View style={StyleSheet.absoluteFill} accessible accessibilityLabel={`水槽。${a11yState}`}>
+        <TankView ref={tank} W={W} H={H} tod={tod} day={day} sceneId={sceneId} murk={murkOf(count)} reduce={reduce} active={focused && appActive} seed={seed} onTap={onTap} />
+      </View>
+
+      {/* のぞくボタン */}
+      <Animated.View pointerEvents={zoom ? 'none' : 'box-none'} style={{ position: 'absolute', left: peekX - 100, width: 200, top: peekY, alignItems: 'center', opacity: cardsOpacity }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={peekLabel} onPress={zoomIn} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+          <Glass radius={18} style={{ paddingVertical: 8, paddingHorizontal: 14 }}>
+            <Text style={{ color: C.ink, fontSize: 13.5, fontWeight: '700' }}>{peekLabel}</Text>
+          </Glass>
+        </Pressable>
+      </Animated.View>
 
       {/* 名前カード */}
-      <Glass radius={R.nameCard} style={{ position: 'absolute', left: 16, top, width: '62%', maxWidth: 260, paddingTop: 13, paddingHorizontal: 16, paddingBottom: 12 }}>
-        <Text style={[T.name, { color: C.ink }]} numberOfLines={1}>
-          {settings.name}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 5 }}>
-          <Text style={{ color: C.amber, fontSize: 16, fontWeight: '700' }}>Lv.{growth.level}</Text>
-          <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '600' }}>{growth.stageName}</Text>
-        </View>
-        <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)', marginTop: 9, overflow: 'hidden' }}>
-          <View style={{ height: 5, borderRadius: 3, width: `${Math.round(growth.progress * 100)}%`, backgroundColor: C.amber }} />
-        </View>
-        {growth.nextStage ? <Text style={[T.small, { color: C.sub, marginTop: 7 }]}>{growth.nextStage}</Text> : null}
-      </Glass>
+      <Animated.View pointerEvents={zoom ? 'none' : 'auto'} style={{ position: 'absolute', left: 16, top, width: '62%', maxWidth: 260, opacity: cardsOpacity }}>
+        <Glass radius={R.nameCard} style={{ paddingTop: 13, paddingHorizontal: 16, paddingBottom: 12 }}>
+          <Text style={[T.name, { color: C.ink }]} numberOfLines={1}>
+            {name}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 5 }}>
+            <Text style={{ color: C.amber, fontSize: 16, fontWeight: '700' }}>Lv.{growth.level}</Text>
+            <Text style={{ color: C.ink, fontSize: 14.5, fontWeight: '600' }}>{growth.stageName}</Text>
+          </View>
+          <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)', marginTop: 9, overflow: 'hidden' }}>
+            <View style={{ height: 5, borderRadius: 3, width: `${Math.round(growth.progress * 100)}%`, backgroundColor: C.amber }} />
+          </View>
+          {growth.nextStage ? <Text style={[T.small, { color: C.sub, marginTop: 7 }]}>{growth.nextStage}</Text> : null}
+        </Glass>
+      </Animated.View>
 
       {/* 丸ボタン（図鑑・できごと・時間帯は開発用） */}
-      <View style={{ position: 'absolute', right: 16, top, gap: 11 }}>
+      <Animated.View pointerEvents={zoom ? 'none' : 'box-none'} style={{ position: 'absolute', right: 16, top, gap: 11, opacity: cardsOpacity }}>
         <RoundButton label="図鑑" badge={creature.items.length} onPress={() => toast('図鑑は Phase 5 で開けるようになります')}>
           <ZukanIcon />
         </RoundButton>
@@ -91,30 +237,79 @@ export default function TankScreen() {
             <TodIcon tod={tod} />
           </RoundButton>
         ) : null}
-      </View>
+      </Animated.View>
+
+      {/* 朝の拾いもの */}
+      {showPick && item ? (
+        <Animated.View
+          pointerEvents={zoom ? 'none' : 'auto'}
+          style={{
+            position: 'absolute',
+            left: 16,
+            right: 16,
+            top: top - 8 + 196,
+            opacity: Animated.multiply(cardsOpacity, pickAnim),
+            transform: [{ translateY: pickAnim.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) }, { scale: pickAnim.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }],
+          }}
+        >
+          <Glass radius={R.pick} style={{ paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+            <View style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden' }}>
+              <PixelView make={pebble} width={52} height={52} cacheKey={item.key} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.ink, fontWeight: '700', fontSize: 15.5 }}>夜のさんぽから帰ってきました</Text>
+              <Text style={{ color: C.text2, fontSize: 13, lineHeight: 19.5, marginTop: 1 }}>
+                {creature.pendingLine ?? 'よく眠れたので、遠くの浅瀬まで。'}
+                {'\n'}拾いもの：{item.name}
+              </Text>
+              <Pill title="図鑑にしまう" height={33} small onPress={keep} style={{ alignSelf: 'flex-start', marginTop: 8, borderRadius: 16 }} />
+            </View>
+          </Glass>
+        </Animated.View>
+      ) : null}
 
       {/* 下のカード：今日の予報のひとこと＋水 */}
-      <Glass radius={R.bottomCard} style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 90, paddingTop: 15, paddingHorizontal: 16, paddingBottom: 14 }}>
-        <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-          <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(230,184,106,0.16)', alignItems: 'center', justifyContent: 'center' }}>
-            <PressureIcon />
+      <Animated.View pointerEvents={zoom ? 'none' : 'auto'} style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 90, opacity: cardsOpacity }}>
+        <Glass radius={R.bottomCard} style={{ paddingTop: 15, paddingHorizontal: 16, paddingBottom: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+            <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(230,184,106,0.16)', alignItems: 'center', justifyContent: 'center' }}>
+              <PressureIcon />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[T.cardTitle, { color: C.ink }]}>{line.title}</Text>
+              <Text style={[T.cardText, { color: C.text2, marginTop: 2 }]}>{line.text}</Text>
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[T.cardTitle, { color: C.ink }]}>{line.title}</Text>
-            <Text style={[T.cardText, { color: C.text2, marginTop: 2 }]}>{line.text}</Text>
+          <View style={{ height: 0.5, backgroundColor: C.line, marginVertical: 12 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View>
+              <Text style={{ fontSize: 12.5, color: C.sub, fontWeight: '600', marginBottom: 5 }}>
+                今日の水 {count} / {WATER_GOAL}
+              </Text>
+              <Drops count={count} />
+            </View>
+            <Pill title="飲んだ" height={40} onPress={onDrink} />
           </View>
-        </View>
-        <View style={{ height: 0.5, backgroundColor: C.line, marginVertical: 12 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View>
-            <Text style={{ fontSize: 12.5, color: C.sub, fontWeight: '600', marginBottom: 5 }}>
-              今日の水 {count} / {WATER_GOAL}
+        </Glass>
+      </Animated.View>
+
+      {/* ズーム中：もどる と一行の説明 */}
+      <Animated.View pointerEvents={zoom ? 'auto' : 'none'} style={{ position: 'absolute', left: 16, top, opacity: fade }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={zoomOut} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+          <Glass radius={22} style={{ height: 44, paddingHorizontal: 16, justifyContent: 'center' }}>
+            <Text style={{ color: C.ink, fontWeight: '700', fontSize: 15 }}>‹ もどる</Text>
+          </Glass>
+        </Pressable>
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: ins.bottom + 96, alignItems: 'center', opacity: fade }}>
+        {cap ? (
+          <Glass radius={18} style={{ paddingVertical: 10, paddingHorizontal: 16 }}>
+            <Text accessibilityLiveRegion="polite" style={[T.toast, { color: C.ink }]}>
+              {cap}
             </Text>
-            <Drops count={count} />
-          </View>
-          <Pill title="飲んだ" height={40} onPress={onDrink} />
-        </View>
-      </Glass>
+          </Glass>
+        ) : null}
+      </Animated.View>
     </View>
   );
 }
@@ -141,7 +336,7 @@ function Drops({ count }: { count: number }) {
   useEffect(() => {
     if (count > prev.current) {
       scale.setValue(1.35);
-      Animated.timing(scale, { toValue: 1, duration: 260, useNativeDriver: true }).start();
+      Animated.timing(scale, { toValue: 1, duration: 260, useNativeDriver: Platform.OS !== 'web' }).start();
     }
     prev.current = count;
   }, [count, scale]);

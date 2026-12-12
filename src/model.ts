@@ -15,6 +15,7 @@ export type Creature = {
   bornOn: string; // 'YYYY-MM-DD'
   items: string[]; // 図鑑にしまった拾いもの（ITEMS のキー）
   pendingFind: string | null; // けさ届いた拾いもの（まだしまっていない）
+  pendingLine?: string; // そのときの一文（例：'よく眠れたので、遠くの浅瀬まで。'）
 };
 
 // ---- 1日の記録 ----

@@ -28,6 +28,6 @@ const g = growthOf(512, per);
 console.log(g, Math.round(per));
 ok(g.level === 4 && g.stageName === 'えらのある子ども', '見本：Lv.4 えらのある子ども');
 ok(Math.round(g.progress * 100) === 64, '見本：経験値バー 64%');
-ok(g.nextStage === 'えらが小さくなるまで あと24日くらい', 'デモ：えらが小さくなるまで あと24日くらい');
-ok(growthOf(xpToReach(31), 90).nextStage === '巣穴のぬしになるまで あと15か月くらい', '60日をこえたら「か月」で言う');
+ok(g.nextStage === 'えらが縮むまで あと24日くらい', 'デモ：えらが縮むまで あと24日くらい');
+ok(growthOf(xpToReach(31), 90).nextStage === 'ぬしになるまで あと15か月くらい', '60日をこえたら「か月」で言う');
 ok(growthOf(xpToReach(60), 100).nextStage === null, 'ぬしになったら次の段階の言葉はない');

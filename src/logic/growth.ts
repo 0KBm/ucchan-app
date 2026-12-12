@@ -39,10 +39,11 @@ export const STAGE_NAME: Record<Stage, string> = {
   nushi: '巣穴のぬし',
 };
 // 次の段階までの言葉（子どもはまだ小さなえらがあり、おとなで消える：見本 tank.js の LOOK）
+// 名前カードで1行に収まる長さにしてある（全角15文字くらいまで）
 const NEXT_WORD: Record<Stage, string | null> = {
-  larva: 'えらが小さくなるまで',
+  larva: 'えらが縮むまで',
   juvenile: 'えらが消えるまで',
-  adult: '巣穴のぬしになるまで',
+  adult: 'ぬしになるまで',
   nushi: null,
 };
 const ORDER: Stage[] = ['larva', 'juvenile', 'adult', 'nushi'];
@@ -61,7 +62,7 @@ export type Growth = {
   stage: Stage;
   stageName: string;
   progress: number; // 次のレベルまでの 0〜1
-  nextStage: string | null; // 例：'えらが小さくなるまで あと24日くらい'
+  nextStage: string | null; // 例：'えらが縮むまで あと24日くらい'
 };
 
 // xpPerDay：ここ最近の1日あたりの経験値（次の段階までの日数の目安に使う）
