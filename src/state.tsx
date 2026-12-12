@@ -43,6 +43,10 @@ export const useApp = () => {
 // デモのときの生き物（見本の名前カードと同じ：Lv.4・64%・けさ小石が届いている）
 const demoCreature = (today: Date): Creature => ({ xp: 512, bornOn: localDate(new Date(today.getTime() - 6 * 86400000)), items: [], pendingFind: 'pebble', pendingLine: 'よく眠れたので、遠くの浅瀬まで。' });
 
+// 拾いものを図鑑にしまった形にする
+const autoKept = (c: Creature): Creature =>
+  c.pendingFind ? { ...c, items: c.items.includes(c.pendingFind) ? c.items : [...c.items, c.pendingFind], pendingFind: null, pendingLine: undefined } : c;
+
 const useNow = () => {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -92,7 +96,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       storedRef.current = next;
       setStored(next);
       saveDays(next);
-      if (c) setCreature(c);
+      if (c) {
+        const night = (s.devTod === 'auto' ? todOf(new Date().getHours()) : s.devTod) === 'night';
+        const cc = night && c.pendingFind ? autoKept(c) : c;
+        if (cc !== c) saveCreature(cc);
+        setCreature(cc);
+      }
       if (f) setForecast(f);
       setReady(true);
       await refresh();
@@ -135,7 +144,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const keepFind = useCallback(() => {
     setCreature((c) => {
       if (!c.pendingFind) return c;
-      const n = { ...c, items: c.items.includes(c.pendingFind) ? c.items : [...c.items, c.pendingFind], pendingFind: null, pendingLine: undefined };
+      const n = autoKept(c);
       saveCreature(n);
       return n;
     });
@@ -161,6 +170,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const growth = useMemo(() => growthOf(creature.xp, recentXpPerDay(days.slice(0, -1))), [creature.xp, days]);
   const tod: Tod = settings.devTod === 'auto' ? todOf(now.getHours()) : settings.devTod;
 
+  // 夜になっても図鑑にしまっていない拾いものは、しまったものとして見せる（なくならないように）。
+  // 保存は、夜にアプリを開いたとき（下の読みこみ）に行う。
+  const creatureView = useMemo(() => (tod === 'night' && creature.pendingFind ? autoKept(creature) : creature), [tod, creature]);
+
   const value: Ctx = {
     ready,
     today,
@@ -169,7 +182,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateSettings,
     days,
     todayRec,
-    creature,
+    creature: creatureView,
     growth,
     forecast,
     demo,

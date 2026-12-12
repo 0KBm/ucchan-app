@@ -173,9 +173,9 @@ export default function TankScreen() {
     toast(TOD_TOAST[n].replace('{N}', name));
   };
 
-  // 朝の拾いものカード（朝だけ。しまうと消える）
+  // 朝の拾いものカード（12/12 決定：朝〜夕方に出す。しまうと消える。夜になったら自動で図鑑へ＝state.tsx）
   const item = creature.pendingFind ? itemByKey(creature.pendingFind) : undefined;
-  const showPick = !!item && tod === 'morning';
+  const showPick = !!item && tod !== 'night';
   const [pickAnim] = useState(() => new Animated.Value(1));
   const keep = () => {
     tap();

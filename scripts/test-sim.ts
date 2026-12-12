@@ -192,9 +192,13 @@ const make = (night = false, day: 'hidden' | 'out' = 'hidden', seed = 1) => {
   for (let i = 0; i < N; i++) if (decidePeek(r, null, 0) === 'shy') shy++;
   ok(Math.abs(shy / N - 0.2) < 0.015, `出てこないのは20%くらい（${((shy / N) * 100).toFixed(1)}%）`);
   ok(PEEK.emergeAfter === 1.0 && PEEK.shyBubbles === 5 && PEEK.shyEvery === 0.9 && PEEK.backDelay === 0.65, 'のぞく時間の決まり（1.0秒後・泡5回0.9秒おき・もどる0.65秒）');
-  ok(PEEK.stickyShyMin === 0, '「一度出てこなかったらしばらく出てこない」は今は無効（定数で切り替え）');
-  const PEEK2 = { ...PEEK, stickyShyMin: 10 };
-  ok(decidePeek({ seed: 1 }, 1000, 1000 + 5 * 60, PEEK2) === 'shy', '有効にすると、10分以内はまた出てこない');
+  ok(PEEK.stickyShyMin === 10, '一度出てこなかったら10分は出てこない（12/12 オーナー決定）');
+  ok(decidePeek({ seed: 1 }, 1000, 1000 + 9 * 60) === 'shy', '出てこなかった9分後にのぞいても、また出てこない');
+  let after = 0;
+  const r2 = { seed: 5 };
+  for (let i = 0; i < 2000; i++) if (decidePeek(r2, 1000, 1000 + 11 * 60) === 'emerge') after++;
+  ok(after / 2000 > 0.75, `11分たてば、また8割くらいで出てくる（${((after / 2000) * 100).toFixed(1)}%）`);
+  ok(decidePeek({ seed: 1 }, null, 0, { ...PEEK, stickyShyMin: 0 }) !== undefined, '定数を0にすると毎回抽選にもどせる');
 }
 
 // 口の位置・泡・タップ

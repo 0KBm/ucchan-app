@@ -59,7 +59,7 @@ export const PEEK = {
   shyBubbles: 5,
   shyEvery: 0.9,
   backDelay: 0.65, // 顔を引っこめてからズームを戻すまで
-  stickyShyMin: 0, // 0：毎回抽選。N：一度出てこなかったら N 分は出てこない（オーナーに確認中）
+  stickyShyMin: 10, // 一度出てこなかったら N 分は出てこない（12/12 オーナー決定：10分）。0 にすると毎回抽選
 };
 export const DAY_OUT_CHANCE = 0.3; // 昼に入り口で休んでいる確率
 
