@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>うっちゃんの水槽（動く見本）</title>
+<meta name="claude:search" content="A dark-mode iPhone app prototype where a pixel-art Japanese giant salamander hides in a burrow in a river-like aquarium tank, with soft underwater sound. Peek into the burrow, try research-based relaxation exercises with a chosen nature sound, and see a green, yellow and red calendar of well-managed days. It resembles a cozy virtual-pet health tracker.">
+<style>
+:root{color-scheme:dark;--bg:#0b1117;--ink:#eef2f5;--sub:#93a1ad;--dim:#6f7d89;--line:rgba(255,255,255,.09);--amber:#e6b86a;--drop:#7fb8ff;--btn:#e9edf2}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#05080b;color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+canvas.px{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.g{background:rgba(16,25,32,.58);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.13)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{position:fixed;inset:0;margin:0 auto;max-width:480px;overflow:hidden;background:linear-gradient(180deg,#16202b,#0b1117 60%)}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+.pad{padding:calc(max(env(safe-area-inset-top),14px) + 6px) 16px 120px;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ttl{font-size:34px;font-weight:300;line-height:1.15;letter-spacing:.01em;margin:2px 2px 4px}
+.eyebrow{font-size:13px;color:var(--sub);font-weight:600;margin:0 2px}
+.sec{font-size:13px;color:var(--dim);font-weight:600;margin:20px 4px 8px}
+.card{background:rgba(255,255,255,.055);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08);border-radius:22px}
+.tabbar{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 12px);height:64px;border-radius:32px;display:flex;padding:5px;z-index:30}
+.tab{flex:1;border-radius:27px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10.5px;font-weight:600;color:#c3ccd3;transition:background .25s,color .25s}
+.tab.on{background:rgba(255,255,255,.14);color:#fff}
+.tab svg{width:24px;height:24px}
+.toast{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translate(-50%,20px);opacity:0;padding:10px 16px;border-radius:18px;font-size:14px;font-weight:600;z-index:60;transition:opacity .3s,transform .3s;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:50;border-radius:28px 28px 0 0;padding:10px 18px calc(env(safe-area-inset-bottom) + 24px);transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.8,.2,1);max-height:80%;overflow-y:auto}
+.sheet.on{transform:none}
+.grab{width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 14px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .3s;z-index:45}
+.scrim.on{opacity:1;pointer-events:auto}
+.pill{height:46px;border-radius:23px;background:var(--btn);color:#0d141a;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;padding:0 20px}
+</style>
+<div id="app">
+
+<style>
+#tankbox{position:absolute;inset:0;overflow:hidden;background:#0c1c1f}
+#tankbox canvas{position:absolute;left:0;top:0}
+#world{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;will-change:transform}
+#peekbtn{position:absolute;z-index:8;padding:8px 14px;border-radius:18px;font-size:13.5px;font-weight:700;transition:opacity .4s}
+#backbtn{position:absolute;left:16px;top:calc(max(env(safe-area-inset-top),14px) + 8px);height:44px;padding:0 16px;border-radius:22px;font-weight:700;font-size:15px;z-index:12;opacity:0;pointer-events:none;transition:opacity .4s}
+#zoomcap{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);padding:10px 16px;border-radius:18px;font-size:14px;font-weight:600;white-space:nowrap;z-index:12;opacity:0;pointer-events:none;transition:opacity .4s}
+.namecard,.rbs,.pick,.bottom{transition:opacity .4s}
+.zoom .namecard,.zoom .rbs,.zoom .pick,.zoom .bottom,.zoom #peekbtn{opacity:0!important;pointer-events:none!important}
+.zoom #backbtn,.zoom #zoomcap{opacity:1;pointer-events:auto}
+#shafts{opacity:.9;will-change:transform,opacity;animation:sway 26s ease-in-out infinite alternate}
+@keyframes sway{from{transform:translateX(0)}to{transform:translateX(-22%)}}
+#fx{pointer-events:none}
+#murk{position:absolute;inset:0;background:rgba(98,96,58,.38);transition:opacity 1.4s ease;pointer-events:none}
+#crit{will-change:transform;cursor:pointer}
+.namecard{position:absolute;left:16px;top:calc(max(env(safe-area-inset-top),14px) + 8px);width:min(62%,260px);border-radius:24px;padding:13px 16px 12px;z-index:10}
+.namecard .nm{font-size:29px;font-weight:300;line-height:1.15}
+.lv{display:flex;align-items:center;gap:9px;margin-top:5px;font-weight:600;font-size:14.5px}
+.lv b{color:var(--amber);font-size:16px}
+.bar{height:5px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;width:64%;background:var(--amber);border-radius:3px}
+.rbs{position:absolute;right:16px;top:calc(max(env(safe-area-inset-top),14px) + 8px);display:flex;flex-direction:column;gap:11px;z-index:10}
+.rb{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative}
+.rb svg{width:22px;height:22px}
+.badge{position:absolute;right:-2px;top:-2px;min-width:18px;height:18px;border-radius:9px;background:var(--amber);color:#1a1206;font-size:11px;font-weight:800;display:none;align-items:center;justify-content:center;padding:0 5px}
+.pick{position:absolute;left:16px;right:16px;top:calc(max(env(safe-area-inset-top),14px) + 196px);border-radius:22px;padding:14px 16px;display:flex;gap:14px;align-items:center;z-index:9;transition:opacity .45s,transform .45s}
+.pick.gone{opacity:0;transform:translateY(-10px) scale(.97);pointer-events:none}
+.pick .t{font-weight:700;font-size:15.5px}
+.pick .s{font-size:13px;color:#b7c3cc;line-height:1.5;margin-top:1px}
+.pick button{margin-top:8px;font-size:13.5px;font-weight:700;color:#0d141a;background:var(--btn);border-radius:16px;padding:6px 13px}
+.bottom{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 90px);border-radius:26px;padding:15px 16px 14px;z-index:10}
+.fc{display:flex;gap:12px;align-items:flex-start}
+.fc .ic{width:34px;height:34px;border-radius:10px;background:rgba(230,184,106,.16);display:flex;align-items:center;justify-content:center;flex:none}
+.fc .h{font-size:16px;font-weight:700}
+.fc .s{font-size:13.5px;color:#b7c3cc;line-height:1.5;margin-top:2px}
+.hr{height:.5px;background:var(--line);margin:12px 0}
+.water{display:flex;align-items:center;justify-content:space-between}
+.water .l{font-size:12.5px;color:var(--sub);font-weight:600;margin-bottom:5px}
+.drops{display:flex;gap:5px}
+.drops svg{width:12px;height:16px;transition:transform .3s}
+.drink{height:40px;border-radius:20px;background:var(--btn);color:#0d141a;font-weight:700;font-size:15px;padding:0 18px}
+</style>
+<section class="view on" id="v-tank">
+  <div id="tankbox"><div id="world"><canvas id="bg" class="px"></canvas><canvas id="shafts" class="px"></canvas><div id="murk"></div><canvas id="crit" class="px"></canvas><canvas id="fx"></canvas></div></div>
+  <button id="peekbtn" class="g">そっとのぞく</button>
+  <button id="backbtn" class="g" aria-label="もどる">‹ もどる</button>
+  <div id="zoomcap" class="g"></div>
+  <div class="namecard g"><div class="nm" id="nm">うっちゃん</div><div class="lv"><b>Lv.4</b>えらのある子ども</div><div class="bar"><i></i></div><div style="font-size:12.5px;color:var(--sub);margin-top:7px">えらが消えるまで あと12日くらい</div></div>
+  <div class="rbs">
+    <button class="rb g" id="b-zukan" aria-label="図鑑"><svg viewBox="0 0 24 24" fill="none" stroke="#eef2f5" stroke-width="1.8" stroke-linejoin="round"><path d="M3 5h4v15H3zM9 4h4v16H9zM15.5 5.2l3.6-1 3 14.6-3.6 1z"/></svg><span class="badge" id="zb">1</span></button>
+    <button class="rb g" id="b-news" aria-label="できごと"><svg viewBox="0 0 24 24" fill="none" stroke="#eef2f5" stroke-width="1.8" stroke-linejoin="round"><rect x="5" y="4" width="15" height="16" rx="2.5"/><path d="M5 9H3v8a3 3 0 0 0 3 3M9 8h7M9 12h7M9 16h5"/></svg></button>
+    <button class="rb g" id="b-tod" aria-label="時間帯を切り替える"><svg id="todic" viewBox="0 0 24 24"></svg></button>
+  </div>
+  <div class="pick g" id="pick"><canvas id="pickc" class="px" style="width:52px;height:52px;border-radius:12px;flex:none"></canvas><div><div class="t">夜のさんぽから帰ってきました</div><div class="s">よく眠れたので、遠くの浅瀬まで。<br>拾いもの：すべすべの小石</div><button id="keep">図鑑にしまう</button></div></div>
+  <div class="bottom g">
+    <div class="fc"><div class="ic"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#e6b86a" stroke-width="1.8" stroke-linecap="round"><path d="M3 14a7 7 0 1 1 14 0"/><path d="M10 14l-3.2-4.2"/><circle cx="10" cy="14" r="1.3" fill="#e6b86a"/></svg></div><div><div class="h">気圧が下がる日</div><div class="s">朝はゆっくり起き上がってください。水はいつもより1回多めに。</div></div></div>
+    <div class="hr"></div>
+    <div class="water"><div><div class="l" id="wl">今日の水 2 / 6</div><div class="drops" id="drops"></div></div><button class="drink" id="drink">飲んだ</button></div>
+  </div>
+</section>
+
+<style>
+.recs{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}
+.recs::-webkit-scrollbar{display:none}
+.rec{position:relative;flex:none;width:78%;aspect-ratio:16/10;border-radius:24px;overflow:hidden;scroll-snap-align:start;text-align:left}
+.rec canvas{width:100%;height:100%}
+.rec .cap{position:absolute;inset:auto 0 0 0;padding:40px 16px 13px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.6))}
+.rec .cap b{display:block;font-size:20px}
+.rec .cap span{font-size:13px;color:#d0d8de}
+.list .it{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:68px;width:100%;text-align:left;position:relative}
+.list .it+.it::before{content:"";position:absolute;left:78px;right:0;top:0;height:.5px;background:var(--line)}
+.it canvas{width:52px;height:52px;border-radius:12px;flex:none}
+.it .t{font-size:15.5px;font-weight:600}
+.it .s{font-size:12.5px;color:var(--sub);margin-top:2px}
+.it .r{margin-left:auto;color:var(--sub);font-size:13.5px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.ev{display:inline-flex;gap:3px;align-items:center}
+.ev i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.18)}
+.ev i.on{background:#7fd6a0}
+.evkey{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:10px 6px 0}
+.evkey span{display:inline-flex;gap:6px;align-items:center}
+.ash h2{font-size:26px;font-weight:300;margin:0;line-height:1.2}
+.ash .evl{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--sub);margin-top:6px}
+.ash .how{font-size:15px;line-height:1.65;margin:12px 0 0}
+.ash .paper{margin-top:12px;border-radius:16px;background:rgba(255,255,255,.06);padding:11px 13px;font-size:13px;line-height:1.6;color:#c8d2d9}
+.ash .paper small{display:block;color:var(--dim);font-size:11.5px;margin-top:4px}
+.ash .lab{font-size:13px;color:var(--dim);font-weight:600;margin:16px 2px 8px}
+.mus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mu{border-radius:14px;overflow:hidden;position:relative;aspect-ratio:1.45;text-align:left;background:rgba(255,255,255,.06)}
+.mu canvas{width:100%;height:100%}
+.mu b{position:absolute;left:8px;bottom:5px;font-size:12.5px;text-shadow:0 1px 3px #000}
+.mu.on{box-shadow:inset 0 0 0 2.5px #fff}
+.mu em{position:absolute;right:6px;top:6px;font-size:10.5px;font-style:normal;font-weight:700;background:rgba(0,0,0,.55);border-radius:999px;padding:1px 7px}
+.ash .seg{width:100%}.ash .seg button{flex:1;padding:8px 0;font-size:14px}
+.ash .go{width:100%;margin-top:18px}
+</style>
+<section class="view" id="v-relax"><div class="pad">
+  <div class="eyebrow" id="relaxwho">うっちゃんと一緒に</div><div class="ttl">リラックス</div>
+  <div class="sec">いまのおすすめ</div>
+  <div class="recs" id="recs"></div>
+  <div class="sec">自律神経をととのえる</div>
+  <div class="card list" id="acts"></div>
+</div></section>
+
+<style>
+.fcgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fct{border-radius:20px;padding:13px 14px 14px}
+.fct .k{font-size:13px;color:var(--sub);font-weight:600;display:flex;align-items:center;gap:6px}
+.fct .k i{width:8px;height:8px;border-radius:50%}
+.fct .v{font-size:21px;font-weight:700;margin-top:4px;line-height:1.25}
+.fct .s{font-size:12.5px;color:var(--sub);margin-top:4px;line-height:1.45}
+.met{padding:14px 16px}
+.met+.met{border-top:.5px solid var(--line)}
+.met .top{display:flex;align-items:baseline;justify-content:space-between}
+.met .k{font-size:15px;font-weight:600}
+.met .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.met .v small{font-size:13px;color:var(--sub);font-weight:500;margin-left:3px}
+.met .note{font-size:12.5px;color:var(--sub);margin-top:1px}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:44px;margin-top:10px}
+.bars i{display:block;border-radius:4px;background:rgba(255,255,255,.16)}
+.bars i.now{background:var(--c)}
+.nav{width:40px;height:40px;border-radius:50%;font-size:24px;color:#c3ccd3}
+.band{position:relative;height:34px;border-radius:12px;background:rgba(255,255,255,.06);overflow:hidden}
+.band i{position:absolute;top:0;bottom:0;border-radius:6px}
+.band b{position:absolute;top:6px;bottom:6px;width:2px;border-radius:1px;background:#7fb8ff}
+.band u{position:absolute;top:0;bottom:0;width:1.5px;background:rgba(255,255,255,.7)}
+.band s{position:absolute;top:0;bottom:0;width:.5px;background:rgba(255,255,255,.1)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-top:6px;font-variant-numeric:tabular-nums}
+.sums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px;padding-top:12px;border-top:.5px solid var(--line)}
+.sums div{font-size:12.5px;color:var(--sub);font-weight:600}
+.sums div i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.sums div b{display:block;font-size:20px;color:#eef2f5;font-weight:500;margin-top:2px;font-variant-numeric:tabular-nums}
+.gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;text-align:center}
+.gauge svg{width:62px;height:62px;display:block;margin:0 auto}
+.gauge .k{font-size:12px;color:var(--sub);font-weight:600;margin-top:1px}
+.gauge .v{font-size:14px;font-weight:700;line-height:1.35;white-space:nowrap}
+.pchart{margin-top:14px;padding-top:10px;border-top:.5px solid var(--line)}
+.pchart svg{width:100%;height:auto;display:block}
+.calh{display:flex;align-items:center;justify-content:space-between}
+.calh b{font-size:20px;font-weight:600;margin-left:2px}
+.calh .q{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.1);font-size:14px;font-weight:700;color:#c3ccd3;margin-left:4px}
+.wk,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wk{font-size:11.5px;color:var(--dim);text-align:center;margin-top:12px;font-weight:600}
+.days{margin-top:6px}
+.day{aspect-ratio:1;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14.5px;font-weight:700;font-variant-numeric:tabular-nums;position:relative;color:#0d141a;transition:transform .2s}
+.day.fut{color:#55626d;background:rgba(255,255,255,.035);font-weight:500}
+.day.today{box-shadow:0 0 0 2px #0b1117,0 0 0 3.5px #fff}
+.day.sel{transform:scale(1.08)}
+.day i{position:absolute;bottom:4px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:rgba(13,20,26,.75)}
+.calleg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:12px;align-items:center}
+.calleg span{display:inline-flex;align-items:center;gap:5px}
+.calleg span i{width:11px;height:11px;border-radius:4px}
+.calleg span u{width:5px;height:5px;border-radius:50%;background:#c3ccd3}
+.eq{margin-top:12px;padding-top:12px;border-top:.5px solid var(--line)}
+.eq .d{font-size:13px;color:var(--sub);font-weight:600;margin:0 2px 8px}
+.eq .row3{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr) 14px 34px;gap:5px;align-items:center}
+.chip2{border-radius:14px;padding:7px 10px;background:rgba(255,255,255,.07);font-size:15px;font-weight:700;line-height:1.3}
+.chip2 small{display:block;font-size:11px;color:var(--sub);font-weight:600}
+.chip2 em{display:block;font-style:normal;font-size:11px;color:var(--dim);font-weight:500;margin-top:2px}
+.eq .op{color:var(--sub);font-size:15px;text-align:center}
+.res{width:34px;height:34px;border-radius:11px}
+.mx{display:grid;grid-template-columns:96px repeat(3,minmax(0,1fr));gap:6px;align-items:center;text-align:center;font-size:12.5px;color:var(--sub);font-weight:600;margin-top:12px}
+.mx i{height:34px;border-radius:10px;display:block}
+.logi{display:flex;align-items:center;gap:12px;padding:12px 0}
+.logi+.logi{border-top:.5px solid var(--line)}
+.logi .bar2{width:4px;align-self:stretch;border-radius:2px;flex:none}
+.logi .t{font-size:15.5px;font-weight:600}.logi .s{font-size:12.5px;color:var(--sub);margin-top:2px;font-variant-numeric:tabular-nums}
+.logi .d{margin-left:auto;font-size:18px;font-variant-numeric:tabular-nums}
+</style>
+<section class="view" id="v-detail"><div class="pad">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between"><div><div class="eyebrow">きょう</div><div class="ttl" id="dtitle">12月12日(土)</div></div><div style="display:flex;gap:4px;margin-bottom:6px"><button class="nav" aria-label="前の日">‹</button><button class="nav" aria-label="次の日">›</button></div></div>
+  <div class="sec">きょうの予報</div>
+  <div class="card" style="padding:14px 10px 12px">
+    <div class="gauges" id="gauges"></div>
+    <div class="pchart" id="pchart"></div>
+  </div>
+  <div class="sec">がんばれた日</div>
+  <div class="card" style="padding:14px 14px 14px">
+    <div class="calh"><div style="display:flex;align-items:center"><b id="calm">12月</b><button class="q" id="calq" aria-label="色のきまり">?</button></div><div style="display:flex;gap:2px"><button class="nav" id="calp" aria-label="前の月">‹</button><button class="nav" id="caln" aria-label="次の月">›</button></div></div>
+    <div class="wk"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+    <div class="days" id="days"></div>
+    <div class="calleg"><span><i style="background:#4cd27a"></i>ととのえられた</span><span><i style="background:#f2c94c"></i>まあまあ</span><span><i style="background:#ff6b6b"></i>しんどいまま</span><span><u></u>何かやった日</span></div>
+    <div class="eq" id="eq"></div>
+  </div>
+  <div class="sec">水槽の中</div>
+  <div class="fcgrid" id="tankgrid"></div>
+  <div class="sec">記録</div>
+  <div class="card" id="log" style="padding:4px 16px"></div>
+  <p class="foot" style="margin-top:12px">グラフと記録は見本のデータです。</p>
+</div></section>
+
+<style>
+.grp{border-radius:20px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;width:100%;text-align:left;position:relative;font-size:16px}
+.row+.row::before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:var(--line)}
+.row .v{margin-left:auto;color:var(--sub);display:flex;align-items:center;gap:8px;font-size:15px}
+.sw{width:51px;height:31px;border-radius:16px;background:rgba(255,255,255,.18);position:relative;flex:none;transition:background .25s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .25s;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.sw.on{background:#34c759}.sw.on::after{transform:translateX(20px)}
+.seg{display:flex;background:rgba(255,255,255,.08);border-radius:10px;padding:2px;gap:2px}
+.seg button{font-size:13px;font-weight:600;padding:5px 9px;border-radius:8px;color:#c3ccd3}
+.seg button.on{background:rgba(255,255,255,.2);color:#fff}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.1);font-size:18px}
+.foot{font-size:12.5px;color:var(--dim);line-height:1.6;margin:8px 6px 0}
+</style>
+<section class="view" id="v-set"><div class="pad">
+  <div class="eyebrow">アプリの設定</div><div class="ttl">設定</div>
+  <div class="sec">この子</div>
+  <div class="card grp">
+    <button class="row" id="s-name"><span>名前</span><span class="v"><span id="s-nm">うっちゃん</span>›</span></button>
+  </div>
+  <div class="sec">お知らせ</div>
+  <div class="card grp">
+    <div class="row"><span>朝の体調予報</span><span class="v step"><button id="t-dn" aria-label="早く">−</button><span id="t-v" style="width:46px;text-align:center;color:#eef2f5;font-variant-numeric:tabular-nums">7:30</span><button id="t-up" aria-label="遅く">＋</button></span></div>
+    <div class="row"><span>水のお知らせ</span><span class="v"><button class="sw on" aria-label="水のお知らせ"></button></span></div>
+    <div class="row"><span>寝る前のお知らせ</span><span class="v"><button class="sw on" aria-label="寝る前のお知らせ"></button></span></div>
+  </div>
+  <div class="sec">音</div>
+  <div class="card grp">
+    <div class="row"><span>水の中の音</span><span class="v"><button class="sw" id="s-amb" aria-label="水の中の音"></button></span></div>
+  </div>
+  <div class="sec">データ</div>
+  <div class="card grp">
+    <div class="row"><span>ヘルスケア</span><span class="v">つながっています</span></div>
+    <div class="row"><span>外出の検出（位置情報）</span><span class="v"><button class="sw on" aria-label="外出の検出"></button></span></div>
+    <div class="row"><span>天気の地域</span><span class="v">藤沢市 ›</span></div>
+  </div>
+  <div class="sec">見本の切り替え</div>
+  <div class="card grp"><div class="row"><span>時間帯</span><span class="v"><span class="seg" id="seg"></span></span></div></div>
+  <div class="sec">追加（買い切り）</div>
+  <div class="card grp"><div class="row"><span>音とプログラムを増やす</span><span class="v">見本 ›</span></div></div>
+  <p class="foot">予報は目安です。医療機器ではありません。気になる変化が何日も続くときは、受診を考えてください。<br>健康の数字はこのiPhoneの外に出ません。<br>この画面は動く見本です。</p>
+</div></section>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet g" id="sheet"><div class="grab"></div><div id="sheetc"></div></div>
+
+<style>
+#breath{position:absolute;inset:0;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(90% 70% at 50% 45%,#16283a,#070b10)}
+#breath.on{display:flex}
+#ring{width:250px;height:250px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(169,189,230,.5),0 0 60px rgba(120,150,210,.15);position:absolute;will-change:transform}
+#bcrit{position:relative;will-change:transform}
+#bname{position:absolute;top:calc(max(env(safe-area-inset-top),14px) + 18px);left:0;right:0;text-align:center;font-size:15px;font-weight:600;color:var(--sub)}
+#bword{position:absolute;bottom:23%;left:16px;right:16px;text-align:center;font-size:27px;font-weight:300;letter-spacing:.08em}
+#bsub{position:absolute;bottom:19.5%;font-size:16px;color:#c8d2d9;font-variant-numeric:tabular-nums;min-height:1em}
+#btime{position:absolute;bottom:13%;font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+#bclose{position:absolute;top:calc(max(env(safe-area-inset-top),14px) + 8px);right:16px;width:44px;height:44px;border-radius:50%;font-size:20px}
+</style>
+<div id="breath"><div id="bname"></div><div id="ring"></div><canvas id="bcrit" class="px"></canvas><div id="bword">すって</div><div id="bsub"></div><div id="btime">3:00</div><button id="bclose" class="g" aria-label="閉じる">✕</button></div>
+
+<div class="toast g" id="toast"></div>
+<nav class="tabbar g" id="tabbar"></nav>
+</div>
+<script>
+/*LIBS*/
+</script>
+<script>
+/*APP*/
+</script>
+</body></html>

@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "体調予報",
+    "slug": "taicho-yohou",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.example.taichoyohou",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "processing"
+        ]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "睡眠・心拍のゆらぎ・安静時心拍・手首の温度・活動量を読み、毎朝の体調予報をつくるために使います。",
+          "NSHealthUpdateUsageDescription": "このアプリはヘルスケアにデータを書き込みません。",
+          "background": true
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "その場所の天気予報（気圧・気温・湿度）を取るために使います。"
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "iPhoneの気圧計で、いまの気圧を読むために使います。"
+        }
+      ],
+      "expo-notifications",
+      "expo-background-task",
+      "expo-font"
+    ],
+    "scheme": "taicho",
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

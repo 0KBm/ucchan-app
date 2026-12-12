@@ -1,0 +1,6 @@
+t=open('template.html').read()
+libs=open('pixel.js').read()+'\n'+open('scenes.js').read()+'\n'+open('tank.js').read()
+app=open('app.js').read()
+t=t.replace('/*LIBS*/',libs).replace('/*APP*/',app)
+open('index.html','w').write(t)
+print(len(t))
