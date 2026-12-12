@@ -43,7 +43,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "tsx scripts/test-forecast.ts && tsx scripts/test-town.ts",
+    "test": "tsx scripts/test-forecast.ts && tsx scripts/test-day.ts && tsx scripts/test-growth.ts",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },

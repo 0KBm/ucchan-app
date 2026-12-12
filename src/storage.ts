@@ -1,36 +1,43 @@
+// 端末の中だけに保存する（AsyncStorage）。健康の数字は外に出さない。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Forecast } from './forecast';
-import type { DayRecord } from './town';
+import { DEFAULT_SETTINGS, type Creature, type DayRecord, type Settings } from './model';
 
-export type Settings = { hour: number; minute: number };
-const DEFAULT: Settings = { hour: 7, minute: 30 };
-
-export const loadSettings = async (): Promise<Settings> => {
-  try {
-    const s = await AsyncStorage.getItem('settings:v1');
-    return s ? { ...DEFAULT, ...JSON.parse(s) } : DEFAULT;
-  } catch {
-    return DEFAULT;
-  }
+const KEY = {
+  settings: 'settings:v2',
+  oldSettings: 'settings:v1',
+  days: 'days:v1',
+  creature: 'creature:v1',
+  forecast: 'forecast:v1',
 };
-export const saveSettings = (s: Settings) => AsyncStorage.setItem('settings:v1', JSON.stringify(s)).catch(() => {});
 
-export const loadForecast = async (): Promise<Forecast | null> => {
+const read = async <T,>(k: string): Promise<T | null> => {
   try {
-    const s = await AsyncStorage.getItem('forecast:v1');
-    return s ? (JSON.parse(s) as Forecast) : null;
+    const s = await AsyncStorage.getItem(k);
+    return s ? (JSON.parse(s) as T) : null;
   } catch {
     return null;
   }
 };
-export const saveForecast = (f: Forecast) => AsyncStorage.setItem('forecast:v1', JSON.stringify(f)).catch(() => {});
+const write = (k: string, v: unknown) => AsyncStorage.setItem(k, JSON.stringify(v)).catch(() => {});
 
-export const loadHistory = async (): Promise<Record<string, DayRecord>> => {
-  try {
-    const s = await AsyncStorage.getItem('history:v1');
-    return s ? JSON.parse(s) : {};
-  } catch {
-    return {};
-  }
+export type { Settings };
+
+export const loadSettings = async (): Promise<Settings> => {
+  const s = await read<Partial<Settings>>(KEY.settings);
+  if (s) return { ...DEFAULT_SETTINGS, ...s };
+  // 前の版（朝の通知の時刻だけ）を引きつぐ
+  const old = await read<{ hour: number; minute: number }>(KEY.oldSettings);
+  return { ...DEFAULT_SETTINGS, ...(old ? { hour: old.hour, minute: old.minute } : {}) };
 };
-export const saveHistory = (h: Record<string, DayRecord>) => AsyncStorage.setItem('history:v1', JSON.stringify(h)).catch(() => {});
+export const saveSettings = (s: Settings) => write(KEY.settings, s);
+
+// 日ごとの記録（水・リラックスなど、アプリで入ったもの）。キーは 'YYYY-MM-DD'
+export const loadDays = async (): Promise<Record<string, DayRecord>> => (await read<Record<string, DayRecord>>(KEY.days)) ?? {};
+export const saveDays = (d: Record<string, DayRecord>) => write(KEY.days, d);
+
+export const loadCreature = () => read<Creature>(KEY.creature);
+export const saveCreature = (c: Creature) => write(KEY.creature, c);
+
+export const loadForecast = () => read<Forecast>(KEY.forecast);
+export const saveForecast = (f: Forecast) => write(KEY.forecast, f);

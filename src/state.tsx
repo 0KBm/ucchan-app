@@ -1,60 +1,82 @@
-// 予報と町を、2つの画面で共有する
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+// アプリ全体の状態：設定・日ごとの記録・生き物・予報。画面どうしで共有する。
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import type { Forecast } from './forecast';
 import { buildForecast } from './collect';
-import { loadForecast, loadHistory, loadSettings, saveHistory, saveSettings, type Settings } from './storage';
+import { healthExpected } from './health';
+import { loadCreature, loadDays, loadForecast, loadSettings, saveCreature, saveDays, saveSettings } from './storage';
 import { ensurePermission, scheduleAll } from './notify';
 import { registerBackground } from './background';
-import { buildTown, moodOf, recordsFromHealth, type DayRecord, type Town } from './town';
+import { demoDays, demoToday } from './demo';
 import { localDate } from './dates';
-import { success } from './components';
+import { hm, todOf } from './logic/day';
+import { growthOf, recentXpPerDay, type Growth } from './logic/growth';
+import { DEFAULT_SETTINGS, WATER_GOAL, emptyDay, type Creature, type DayRecord, type RelaxLog, type Settings, type Tod, type WaterFrom } from './model';
 
 type Ctx = {
+  ready: boolean;
+  today: string;
+  tod: Tod;
+  settings: Settings;
+  updateSettings: (patch: Partial<Settings>) => void;
+  days: DayRecord[]; // 古い順（きょうが最後）
+  todayRec: DayRecord;
+  creature: Creature;
+  growth: Growth;
   forecast: Forecast | null;
-  town: Town | null;
+  demo: boolean; // 体のデータがデモ（Expo Go・Web）
   busy: boolean;
   notice: string;
-  settings: Settings;
-  waterToday: number;
   refresh: () => Promise<void>;
-  shiftTime: (deltaMin: number) => Promise<void>;
-  drink: () => Promise<void>;
+  drink: (from?: WaterFrom) => 'added' | 'enough';
+  addRelax: (log: RelaxLog) => void;
+  keepFind: () => void;
 };
 
-const C = createContext<Ctx | null>(null);
+const AppCtx = createContext<Ctx | null>(null);
 export const useApp = () => {
-  const v = useContext(C);
+  const v = useContext(AppCtx);
   if (!v) throw new Error('AppProvider がありません');
   return v;
 };
 
+// デモのときの生き物（見本の名前カードと同じ：Lv.4・64%・けさ小石が届いている）
+const demoCreature = (today: Date): Creature => ({ xp: 512, bornOn: localDate(new Date(today.getTime() - 6 * 86400000)), items: [], pendingFind: 'pebble' });
+
+const useNow = () => {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+};
+
 export function AppProvider({ children }: { children: ReactNode }) {
+  const now = useNow();
+  const today = localDate(now);
+  const demo = !healthExpected();
+  const [ready, setReady] = useState(false);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [stored, setStored] = useState<Record<string, DayRecord>>({}); // アプリで入った記録
+  const [creature, setCreature] = useState<Creature>(() => demoCreature(new Date()));
   const [forecast, setForecast] = useState<Forecast | null>(null);
-  const [history, setHistory] = useState<Record<string, DayRecord>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const [settings, setSettings] = useState<Settings>({ hour: 7, minute: 30 });
-  const today = localDate(new Date());
+  const storedRef = useRef<Record<string, DayRecord>>({});
 
   const refresh = useCallback(async () => {
     setBusy(true);
     try {
-      const [{ forecast: f, health }, stored, s] = await Promise.all([buildForecast(), loadHistory(), loadSettings()]);
-      // 体のデータから日ごとの記録をつくり、保存してある記録（水の回数など）と合わせる
-      const merged: Record<string, DayRecord> = { ...stored };
-      for (const r of recordsFromHealth(health)) merged[r.date] = { ...merged[r.date], ...r, water: merged[r.date]?.water };
-      merged[f.date] = { ...(merged[f.date] ?? { date: f.date }), mood: moodOf(f.overall) };
-      await saveHistory(merged);
-      setHistory(merged);
+      const { forecast: f } = await buildForecast();
       setForecast(f);
       if (Platform.OS !== 'web') {
         const ok = await ensurePermission();
-        if (ok) await scheduleAll(f, s);
-        setNotice(ok ? '' : '通知がオフです。「設定」アプリの「通知」から許可すると、朝の予報と水分のお知らせが届きます。');
+        if (ok) await scheduleAll(f, await loadSettings());
+        setNotice(ok ? '' : '通知がオフです。「設定」アプリの「通知」から許可すると、朝の予報と水のお知らせが届きます。');
       }
     } catch {
-      setNotice('予報をつくれませんでした。下に引っぱって、もう一度更新してください。');
+      setNotice('予報をつくれませんでした。あとでもう一度ためします。');
     } finally {
       setBusy(false);
     }
@@ -62,35 +84,101 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [cached, s, h] = await Promise.all([loadForecast(), loadSettings(), loadHistory()]);
-      if (cached) setForecast(cached);
-      setHistory(h);
+      const [s, d, c, f] = await Promise.all([loadSettings(), loadDays(), loadCreature(), loadForecast()]);
       setSettings(s);
+      // 開いた日を記録（開かなかった日は苔が少しつく）
+      const t = localDate(new Date());
+      const next = { ...d, [t]: { ...(d[t] ?? emptyDay(t)), opened: true } };
+      storedRef.current = next;
+      setStored(next);
+      saveDays(next);
+      if (c) setCreature(c);
+      if (f) setForecast(f);
+      setReady(true);
       await refresh();
       if (Platform.OS !== 'web') await registerBackground();
     })();
   }, [refresh]);
 
-  const shiftTime = useCallback(
-    async (delta: number) => {
-      const total = (settings.hour * 60 + settings.minute + delta + 1440) % 1440;
-      const s = { hour: Math.floor(total / 60), minute: total % 60 };
-      setSettings(s);
-      await saveSettings(s);
-      if (forecast && Platform.OS !== 'web') await scheduleAll(forecast, s);
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
+    setSettings((s) => {
+      const n = { ...s, ...patch };
+      saveSettings(n);
+      return n;
+    });
+  }, []);
+
+  const putToday = useCallback(
+    (f: (r: DayRecord) => DayRecord) => {
+      const cur = storedRef.current;
+      const r = f(cur[today] ?? emptyDay(today));
+      const next = { ...cur, [today]: r };
+      storedRef.current = next;
+      setStored(next);
+      saveDays(next);
+      return r;
     },
-    [settings, forecast],
+    [today],
   );
 
-  const drink = useCallback(async () => {
-    const next = { ...history, [today]: { ...(history[today] ?? { date: today }), water: (history[today]?.water ?? 0) + 1 } };
-    setHistory(next);
-    await saveHistory(next);
-    success();
-  }, [history, today]);
+  const drink = useCallback(
+    (from: WaterFrom = 'app'): 'added' | 'enough' => {
+      if ((storedRef.current[today]?.water.length ?? 0) >= WATER_GOAL) return 'enough';
+      putToday((r) => ({ ...r, water: [...r.water, { at: hm(new Date()), from }] }));
+      return 'added';
+    },
+    [putToday, today],
+  );
 
-  const town = useMemo(() => (Object.keys(history).length ? buildTown(Object.values(history), today) : null), [history, today]);
+  const addRelax = useCallback((log: RelaxLog) => void putToday((r) => ({ ...r, relax: [...r.relax, log] })), [putToday]);
 
-  const value: Ctx = { forecast, town, busy, notice, settings, waterToday: history[today]?.water ?? 0, refresh, shiftTime, drink };
-  return <C.Provider value={value}>{children}</C.Provider>;
+  const keepFind = useCallback(() => {
+    setCreature((c) => {
+      if (!c.pendingFind) return c;
+      const n = { ...c, items: c.items.includes(c.pendingFind) ? c.items : [...c.items, c.pendingFind], pendingFind: null };
+      saveCreature(n);
+      return n;
+    });
+  }, []);
+
+  // 日ごとの記録：体のデータ（いまはデモ）に、アプリで入った水・リラックスを重ねる
+  const days = useMemo(() => {
+    const base: Record<string, DayRecord> = {};
+    const day = new Date(`${today}T12:00:00`);
+    if (demo) {
+      for (const d of demoDays(day)) base[d.date] = d;
+      base[today] = demoToday(day);
+    }
+    for (const [k, r] of Object.entries(stored)) {
+      const b = base[k] ?? emptyDay(k);
+      base[k] = { ...b, water: r.water.length || !b.demo || k === today ? r.water : b.water, relax: r.relax.length || !b.demo || k === today ? r.relax : b.relax, opened: r.opened ?? b.opened };
+    }
+    if (!base[today]) base[today] = emptyDay(today);
+    return Object.values(base).sort((a, b) => (a.date < b.date ? -1 : 1));
+  }, [demo, stored, today]);
+
+  const todayRec = days[days.length - 1];
+  const growth = useMemo(() => growthOf(creature.xp, recentXpPerDay(days.slice(0, -1))), [creature.xp, days]);
+  const tod: Tod = settings.devTod === 'auto' ? todOf(now.getHours()) : settings.devTod;
+
+  const value: Ctx = {
+    ready,
+    today,
+    tod,
+    settings,
+    updateSettings,
+    days,
+    todayRec,
+    creature,
+    growth,
+    forecast,
+    demo,
+    busy,
+    notice,
+    refresh,
+    drink,
+    addRelax,
+    keepFind,
+  };
+  return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
