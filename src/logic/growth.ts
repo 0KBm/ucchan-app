@@ -30,18 +30,18 @@ export function dayXp(r: DayRecord): number {
 // レベル L から L+1 に上がるのに要る経験値
 export const needFor = (level: number) => 100 + 30 * (level - 1);
 
-// 段階が変わるレベル
-export const STAGE_FROM: Record<Stage, number> = { larva: 1, juvenile: 9, adult: 20, nushi: 35 };
+// 段階が変わるレベル（12/12 オーナー決定：ゆっくり育つ。1日90前後なら、子どもまで約1か月・おとなまで約6か月・ぬしまで約1年9か月）
+export const STAGE_FROM: Record<Stage, number> = { larva: 1, juvenile: 12, adult: 31, nushi: 60 };
 export const STAGE_NAME: Record<Stage, string> = {
   larva: 'えらのある子ども',
   juvenile: '子ども',
   adult: 'おとな',
   nushi: '巣穴のぬし',
 };
-// 次の段階までの言葉
+// 次の段階までの言葉（子どもはまだ小さなえらがあり、おとなで消える：見本 tank.js の LOOK）
 const NEXT_WORD: Record<Stage, string | null> = {
-  larva: 'えらが消えるまで',
-  juvenile: 'おとなになるまで',
+  larva: 'えらが小さくなるまで',
+  juvenile: 'えらが消えるまで',
   adult: '巣穴のぬしになるまで',
   nushi: null,
 };
@@ -61,7 +61,7 @@ export type Growth = {
   stage: Stage;
   stageName: string;
   progress: number; // 次のレベルまでの 0〜1
-  nextStage: string | null; // 例：'えらが消えるまで あと12日くらい'
+  nextStage: string | null; // 例：'えらが小さくなるまで あと24日くらい'
 };
 
 // xpPerDay：ここ最近の1日あたりの経験値（次の段階までの日数の目安に使う）
@@ -77,7 +77,7 @@ export function growthOf(xp: number, xpPerDay: number): Growth {
   if (word && i < ORDER.length - 1) {
     const left = xpToReach(STAGE_FROM[ORDER[i + 1]]) - xp;
     const days = Math.max(1, Math.round(left / Math.max(1, xpPerDay)));
-    nextStage = `${word} あと${days}日くらい`;
+    nextStage = `${word} あと${days <= 60 ? `${days}日` : `${Math.round(days / 30)}か月`}くらい`;
   }
   return { level, stage, stageName: STAGE_NAME[stage], progress, nextStage };
 }
