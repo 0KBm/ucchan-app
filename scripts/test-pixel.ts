@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // ドット絵エンジンの確認（npx tsx scripts/test-pixel.ts）
 // 見本の pixel.js / tank.js をそのまま Node で動かし、移植した TypeScript 版と1ピクセルずつ同じかを見る。
 // 見比べ用の PNG を /tmp/ucchan-pixel/ に書き出す（見本｜移植 を左右に並べる）。
@@ -7,7 +8,7 @@ import { join } from 'node:path';
 import { loadPrototype } from './lib/prototype';
 import { writePng } from './lib/png';
 import { Buf } from '../src/pixel/buf';
-import { FACE, PRESETS, TANK, drawShafts, drawTank, front, pebble, scene, side, tankOpts, tankSize } from '../src/pixel/tank';
+import { FACE, FACE_BIG, PRESETS, TANK, drawShafts, drawTank, front, pebble, scene, side, tankOpts, tankSize } from '../src/pixel/tank';
 import type { Tod } from '../src/model';
 
 const { PX, TK } = loadPrototype();
@@ -75,17 +76,20 @@ for (const [W, H] of [[393, 852], [375, 667], [440, 956]]) {
   }
 }
 
-// 3. 生き物：正面（巣穴から顔を出す）
-for (const night of [false, true])
-  for (const sleep of [false, true])
-    for (const open of [false, true])
-      for (const gp of [0, 1]) {
-        const pb = new PX.Buf(64, 34);
-        TK.front(pb, Object.assign({ cx: 32, y: 28, night, sleep, open, gp }, { stage: 'larva', w: 42, h: 19 }));
-        const tb = new Buf(64, 34);
-        front(tb, { cx: 32, y: 28, night, sleep, open, gp, ...FACE });
-        same(`front-n${+night}-s${+sleep}-o${+open}-g${gp}`, pb, tb);
-      }
+// 3. 生き物：正面（巣穴から顔を出す）。見本の大きさ（42×19）と、水槽で使う大きさ（12/12 決定：夜のさんぽと同じ縮尺）
+ok(FACE_BIG.w === 42 && FACE_BIG.h === 19, 'セッションの顔は見本と同じ 42×19');
+ok(FACE.w === 24 && FACE.h === 11, '水槽の顔は 24×11（横向きの頭の高さ 10 に合わせた縮尺）');
+for (const [tag, F] of [['big', FACE_BIG], ['tank', FACE]] as const)
+  for (const night of [false, true])
+    for (const sleep of [false, true])
+      for (const open of [false, true])
+        for (const gp of [0, 1]) {
+          const pb = new PX.Buf(64, 34);
+          TK.front(pb, Object.assign({ cx: 32, y: 28, night, sleep, open, gp }, { stage: F.stage, w: F.w, h: F.h }));
+          const tb = new Buf(64, 34);
+          front(tb, { cx: 32, y: 28, night, sleep, open, gp, ...F });
+          same(`front-${tag}-n${+night}-s${+sleep}-o${+open}-g${gp}`, pb, tb);
+        }
 
 // 4. 生き物：横向き（夜に歩く）
 for (const night of [false, true])

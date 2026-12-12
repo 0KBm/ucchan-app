@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // RGBA のバッファを PNG に書き出す（テストと見比べ用。外部ライブラリなし）
 import { deflateSync } from 'node:zlib';
 import { writeFileSync } from 'node:fs';

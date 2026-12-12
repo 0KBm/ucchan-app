@@ -8,7 +8,7 @@ import { C } from '../theme';
 
 setupNotificationHandler();
 
-// タブは4つ：いきもの／リラックス／くわしく／設定。アイコンは見本の線画（scripts/gen-tab-icons.ts で PNG にしたもの）
+// タブは4つ：いきもの／リラックス／くわしく／設定。アイコンは iPhone 標準の SF Symbols（12/12 オーナー決定）
 export default function Layout() {
   return (
     <AppProvider>
@@ -22,19 +22,19 @@ export default function Layout() {
           blurEffect="systemUltraThinMaterialDark"
         >
           <NativeTabs.Trigger name="index" contentStyle={{ backgroundColor: C.tank }}>
-            <NativeTabs.Trigger.Icon src={require('../../assets/tabs/tank.png')} renderingMode="template" />
+            <NativeTabs.Trigger.Icon sf={{ default: 'lizard', selected: 'lizard.fill' }} md="pets" />
             <NativeTabs.Trigger.Label>いきもの</NativeTabs.Trigger.Label>
           </NativeTabs.Trigger>
           <NativeTabs.Trigger name="relax" contentStyle={{ backgroundColor: C.bgBottom }}>
-            <NativeTabs.Trigger.Icon src={require('../../assets/tabs/relax.png')} renderingMode="template" />
+            <NativeTabs.Trigger.Icon sf="figure.arms.open" md="self_improvement" />
             <NativeTabs.Trigger.Label>リラックス</NativeTabs.Trigger.Label>
           </NativeTabs.Trigger>
           <NativeTabs.Trigger name="detail" contentStyle={{ backgroundColor: C.bgBottom }}>
-            <NativeTabs.Trigger.Icon src={require('../../assets/tabs/detail.png')} renderingMode="template" />
+            <NativeTabs.Trigger.Icon sf={{ default: 'chart.bar', selected: 'chart.bar.fill' }} md="bar_chart" />
             <NativeTabs.Trigger.Label>くわしく</NativeTabs.Trigger.Label>
           </NativeTabs.Trigger>
           <NativeTabs.Trigger name="settings" contentStyle={{ backgroundColor: C.bgBottom }}>
-            <NativeTabs.Trigger.Icon src={require('../../assets/tabs/settings.png')} renderingMode="template" />
+            <NativeTabs.Trigger.Icon sf={{ default: 'gearshape', selected: 'gearshape.fill' }} md="settings" />
             <NativeTabs.Trigger.Label>設定</NativeTabs.Trigger.Label>
           </NativeTabs.Trigger>
         </NativeTabs>

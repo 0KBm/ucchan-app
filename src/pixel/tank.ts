@@ -608,7 +608,10 @@ export const PRESETS = {
 
 // ---------- いきもの画面の水槽（見本 app.js の layout・opts） ----------
 export const AW = 131; // ドット絵の論理幅
-export const FACE = { stage: 'larva' as Stage, w: 42, h: 19 }; // 顔の形（目の光なし）
+// 顔の形（目の光なし）。水槽では、夜のさんぽ（横向き、頭の高さ10）と同じ縮尺の 24×11（12/12 オーナー決定）。
+// リラックスのセッションでは、輪の中で大きく見せるので見本どおり 42×19。
+export const FACE = { stage: 'larva' as Stage, w: 24, h: 11 };
+export const FACE_BIG = { stage: 'larva' as Stage, w: 42, h: 19 };
 export const BURROW = { x: 90, rx: 26, ry: 18 }; // 巣穴の中心の横位置と半径（中心の高さは floorY − 13）
 
 // 画面の大きさ → 拡大率 s・論理の高さ AH・床の高さ floorY

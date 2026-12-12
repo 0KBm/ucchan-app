@@ -219,6 +219,11 @@ const make = (night = false, day: 'hidden' | 'out' = 'hidden', seed = 1) => {
   stepSim(h, 1 / 60);
   ok(tapAt(h, 90 * h.s, (h.floorY - 13) * h.s) === 'burrow', '巣穴の中のとき、巣穴をタップするとのぞける');
   ok(tapAt(h, 10, 10) === null, '関係ないところは何もしない');
+  // 顔のまわりの空いたところ（絵の左上のすみ）は顔ではない → 入り口で休んでいるときは巣穴をのぞく
+  const o2 = make(false, 'out');
+  stepSim(o2, 1 / 60);
+  ok(tapAt(o2, (o2.tx / o2.s + 2) * o2.s, (o2.ty / o2.s + 6) * o2.s) !== 'creature', '顔のまわりの空いたところは顔のタップにならない');
+  ok(tapAt(o2, 90 * o2.s, (o2.floorY - 13) * o2.s) === 'burrow', '入り口で休んでいるとき、巣穴（顔の上）をタップすると近くで見る');
   const w = make(true);
   w.x = 40;
   stepSim(w, 1 / 60);

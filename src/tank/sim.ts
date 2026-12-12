@@ -48,6 +48,8 @@ export type Sim = {
 };
 
 export const SPRITE = { w: 64, h: 34, originY: 0.82 }; // 生き物の絵の大きさと、伸び縮みの基準（足元）
+// タップで「生き物」とみなす範囲（絵の中の座標）。顔（24×11＋えら＋手）と、歩く姿の体
+export const HIT = { peek: { x: 16, y: 14, w: 32, h: 18 }, walk: { x: 7, y: 8, w: 50, h: 16 } };
 export const BURROW_X = 90;
 export const WALK_SPEED = 2.4; // px/秒
 export const ZOOM = 1.6;
@@ -269,9 +271,12 @@ export function tapAt(s: Sim, px: number, py: number): 'creature' | 'burrow' | n
   const lx = (px - c.tx) / c.z / s.s,
     ly = (py - c.ty) / c.z / s.s;
   const visible = !(s.mode === 'peek' && s.e < 0.5);
-  const left = s.tx / s.s,
-    top = s.ty / s.s;
-  if (visible && lx >= left && lx < left + SPRITE.w && ly >= top && ly < top + SPRITE.h) return 'creature';
+  const box = s.mode === 'peek' ? HIT.peek : HIT.walk;
+  // 歩く姿は左向きのとき左右反転して描くので、範囲も反転する
+  const bx = s.mode === 'walk' && s.dir < 0 ? SPRITE.w - box.x - box.w : box.x;
+  const left = s.tx / s.s + bx,
+    top = s.ty / s.s + box.y;
+  if (visible && lx >= left && lx < left + box.w && ly >= top && ly < top + box.h) return 'creature';
   if (!s.zoom && !s.night && ((lx - BURROW_X) / 30) ** 2 + ((ly - (s.floorY - 13)) / 22) ** 2 <= 1) return 'burrow';
   return null;
 }

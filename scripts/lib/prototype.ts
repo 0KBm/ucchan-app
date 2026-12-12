@@ -1,3 +1,4 @@
+/// <reference types="node" />
 // 見本の pixel.js と tank.js を Node で動かす（テストで、移植した絵と1ピクセルずつ見比べるため）
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

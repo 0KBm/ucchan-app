@@ -18,6 +18,8 @@ import { itemByKey } from '../content/items';
 
 const TOD_TOAST: Record<Tod, string> = { morning: '朝', day: '昼', evening: '夕方', night: '夜：{N}が川底を歩きます' };
 const FADE = 400; // カードが消える・出る（見本 .4s）
+// 下のカードの下の余白（12/12 オーナー決定：見本の 90 から下げて、川底を歩く生き物の全身が見えるように。タブバーの上 12pt くらい）
+const BOTTOM_CARD_GAP = 65;
 
 // 水のにごり：茶色の層の不透明度 = (4 − 飲んだ回数) / 4
 const murkOf = (n: number) => Math.max(0, Math.min(1, (4 - n) / 4));
@@ -189,7 +191,7 @@ export default function TankScreen() {
   // のぞくボタンの位置（巣穴の上。夜は画面の横中央）
   const peekLabel = night || day === 'out' ? '近くで見る' : 'そっとのぞく';
   const peekX = night ? W / 2 : 90 * s;
-  const peekY = (floorY - (night ? 34 : day === 'out' ? 22 : 31)) * s - 52;
+  const peekY = (floorY - (night ? 34 : day === 'out' ? 14 : 31)) * s - 52; // 入り口で休んでいるときは、小さくなった顔のすぐ上
   const a11yState = night ? `${name}は川底を歩いています` : day === 'out' ? `${name}は巣穴の入り口で休んでいます` : `${name}は巣穴で休んでいます`;
 
   return (
@@ -269,7 +271,7 @@ export default function TankScreen() {
       ) : null}
 
       {/* 下のカード：今日の予報のひとこと＋水 */}
-      <Animated.View pointerEvents={zoom ? 'none' : 'auto'} style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 90, opacity: cardsOpacity }}>
+      <Animated.View pointerEvents={zoom ? 'none' : 'auto'} style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + BOTTOM_CARD_GAP, opacity: cardsOpacity }}>
         <Glass radius={R.bottomCard} style={{ paddingTop: 15, paddingHorizontal: 16, paddingBottom: 14 }}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
             <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(230,184,106,0.16)', alignItems: 'center', justifyContent: 'center' }}>
