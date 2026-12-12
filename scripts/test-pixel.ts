@@ -8,10 +8,11 @@ import { join } from 'node:path';
 import { loadPrototype } from './lib/prototype';
 import { writePng } from './lib/png';
 import { Buf } from '../src/pixel/buf';
+import { tile } from '../src/pixel/scenes';
 import { FACE, FACE_BIG, PRESETS, TANK, drawShafts, drawTank, front, pebble, scene, side, tankOpts, tankSize } from '../src/pixel/tank';
 import type { Tod } from '../src/model';
 
-const { PX, TK } = loadPrototype();
+const { PX, TK, SC } = loadPrototype();
 const out = join(tmpdir(), 'ucchan-pixel');
 mkdirSync(out, { recursive: true });
 
@@ -134,6 +135,9 @@ recs.forEach((o, i) => same(`scene-${i}`, TK.scene(o), scene(o as never)));
 }
 // ウィジェット用の大きさ（見本 tank.js の P）
 for (const tod of tods) for (const k of ['small', 'medium', 'large'] as const) same(`preset-${k}-${tod}`, TK.P[k](tod), PRESETS[k](tod));
+
+// 音楽のタイル（買い切りで追加する たき火・虫の声。見本 scenes.js の tile）
+for (const k of ['fire', 'bugs'] as const) same(`tile-${k}`, SC.tile(k), tile(k));
 
 // 6. 色の表がそろっている
 ok(JSON.stringify(TANK) === JSON.stringify(TK.TANK), '時間帯の色（TANK）が見本と同じ');
