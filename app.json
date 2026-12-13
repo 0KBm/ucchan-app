@@ -8,7 +8,7 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.example.taichoyohou",
+      "bundleIdentifier": "com.maookabe.taichoyohou",
       "infoPlist": {
         "UIBackgroundModes": [
           "processing"
@@ -22,7 +22,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.maookabe.taichoyohou"
     },
     "web": {
       "favicon": "./assets/favicon.png"
