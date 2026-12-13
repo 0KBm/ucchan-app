@@ -16,6 +16,7 @@ export type Creature = {
   items: string[]; // 図鑑にしまった拾いもの（ITEMS のキー）
   pendingFind: string | null; // けさ届いた拾いもの（まだしまっていない）
   pendingLine?: string; // そのときの一文（例：'よく眠れたので、遠くの浅瀬まで。'）
+  seenItems?: number; // 図鑑を最後に開いたときの数（バッジは「新しくしまった数」）
 };
 
 // ---- 1日の記録 ----

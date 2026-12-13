@@ -36,6 +36,7 @@ type Ctx = {
   drink: (from?: WaterFrom) => 'added' | 'enough';
   addRelax: (log: RelaxLog) => void;
   keepFind: () => void;
+  markZukanSeen: () => void;
 };
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -174,6 +175,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const markZukanSeen = useCallback(() => {
+    setCreature((c) => {
+      if ((c.seenItems ?? 0) === c.items.length) return c;
+      const n = { ...c, seenItems: c.items.length };
+      saveCreature(n);
+      return n;
+    });
+  }, []);
+
   // 日ごとの記録：体のデータ（いまはデモ）に、アプリで入った水・リラックスを重ねる
   const days = useMemo(() => {
     const base: Record<string, DayRecord> = {};
@@ -226,6 +236,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     drink,
     addRelax,
     keepFind,
+    markZukanSeen,
   };
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

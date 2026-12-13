@@ -9,6 +9,8 @@ import { loadPrototype } from './lib/prototype';
 import { writePng } from './lib/png';
 import { Buf } from '../src/pixel/buf';
 import { tile } from '../src/pixel/scenes';
+import { itemArt } from '../src/pixel/items';
+import { ITEMS } from '../src/content/items';
 import { FACE, FACE_BIG, PRESETS, TANK, drawShafts, drawTank, front, pebble, scene, side, tankOpts, tankSize } from '../src/pixel/tank';
 import type { Tod } from '../src/model';
 
@@ -138,6 +140,15 @@ for (const tod of tods) for (const k of ['small', 'medium', 'large'] as const) s
 
 // 音楽のタイル（買い切りで追加する たき火・虫の声。見本 scenes.js の tile）
 for (const k of ['fire', 'bugs'] as const) same(`tile-${k}`, SC.tile(k), tile(k));
+
+// 図鑑の拾いもの：8つ全部に絵があり、どれも違う。小石は見本と同じ
+{
+  const arts = ITEMS.map((it) => itemArt(it.key));
+  ok(arts.every((b) => b.w === 26 && b.h === 26), '拾いものの絵は全部 26×26');
+  const sig = arts.map((b) => Array.from(b.d).join(','));
+  ok(new Set(sig).size === ITEMS.length, '8つの絵がどれも違う');
+  same('item-pebble', pebble(), itemArt('pebble'));
+}
 
 // 6. 色の表がそろっている
 ok(JSON.stringify(TANK) === JSON.stringify(TK.TANK), '時間帯の色（TANK）が見本と同じ');

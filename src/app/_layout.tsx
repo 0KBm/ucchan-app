@@ -3,6 +3,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { StatusBar } from 'expo-status-bar';
 import { AppProvider } from '../state';
 import { ToastProvider } from '../components';
+import { Onboarding } from '../onboarding';
 import { setupNotificationHandler } from '../notify';
 import { C } from '../theme';
 
@@ -38,6 +39,7 @@ export default function Layout() {
             <NativeTabs.Trigger.Label>設定</NativeTabs.Trigger.Label>
           </NativeTabs.Trigger>
         </NativeTabs>
+        <Onboarding />
       </ToastProvider>
     </AppProvider>
   );

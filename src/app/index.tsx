@@ -16,6 +16,7 @@ import { pebble, tankSize } from '../pixel/tank';
 import { DAY_OUT_CHANCE, PEEK, decidePeek } from '../tank/sim';
 import { itemByKey } from '../content/items';
 import { Sound } from '../audio/sound';
+import { EventsSheet, ZukanSheet } from '../sheets';
 
 const TOD_TOAST: Record<Tod, string> = { morning: '朝', day: '昼', evening: '夕方', night: '夜：{N}が川底を歩きます' };
 const FADE = 400; // カードが消える・出る（見本 .4s）
@@ -30,7 +31,9 @@ const forced = Platform.OS === 'web' && typeof location !== 'undefined' ? locati
 const pickDay = (): DayPlace => (forced === 'out' ? 'out' : forced === 'hidden' || forced === 'shy' || forced === 'noshy' ? 'hidden' : Math.random() < DAY_OUT_CHANCE ? 'out' : 'hidden');
 
 export default function TankScreen() {
-  const { settings, todayRec, growth, creature, forecast, tod, drink, updateSettings, keepFind } = useApp();
+  const { settings, todayRec, growth, creature, forecast, tod, drink, updateSettings, keepFind, markZukanSeen } = useApp();
+  const [zukan, setZukan] = useState(false);
+  const [news, setNews] = useState(false);
   const toast = useToast();
   const ins = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
@@ -235,10 +238,24 @@ export default function TankScreen() {
 
       {/* 丸ボタン（図鑑・できごと・時間帯は開発用） */}
       <Animated.View pointerEvents={zoom ? 'none' : 'box-none'} style={{ position: 'absolute', right: 16, top, gap: 11, opacity: cardsOpacity }}>
-        <RoundButton label="図鑑" badge={creature.items.length} onPress={() => toast('図鑑は Phase 5 で開けるようになります')}>
+        <RoundButton
+          label="図鑑"
+          badge={Math.max(0, creature.items.length - (creature.seenItems ?? 0))}
+          onPress={() => {
+            tap();
+            setZukan(true);
+            markZukanSeen();
+          }}
+        >
           <ZukanIcon />
         </RoundButton>
-        <RoundButton label="できごと" onPress={() => toast('できごとは Phase 5 で開けるようになります')}>
+        <RoundButton
+          label="できごと"
+          onPress={() => {
+            tap();
+            setNews(true);
+          }}
+        >
           <NewsIcon />
         </RoundButton>
         {__DEV__ ? (
@@ -301,6 +318,9 @@ export default function TankScreen() {
           </View>
         </Glass>
       </Animated.View>
+
+      <ZukanSheet visible={zukan} onClose={() => setZukan(false)} />
+      <EventsSheet visible={news} onClose={() => setNews(false)} />
 
       {/* ズーム中：もどる と一行の説明 */}
       <Animated.View pointerEvents={zoom ? 'auto' : 'none'} style={{ position: 'absolute', left: 16, top, opacity: fade }}>
