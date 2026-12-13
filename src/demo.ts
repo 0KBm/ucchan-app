@@ -30,7 +30,7 @@ export const demoHealth = (today: Date): HealthSnapshot => ({
 
 export const demoWeather = (): WeatherSnapshot => ({
   source: 'demo',
-  place: 'デモ',
+  place: '藤沢市',
   pressureNowHpa: 1018,
   pressureMinNext24hHpa: 1011,
   pressureMinTime: '18:00',
