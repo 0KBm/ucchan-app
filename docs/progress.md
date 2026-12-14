@@ -230,3 +230,34 @@ Claude Code が各フェーズの終わりに追記します。
 
 - **Bundle ID：`com.maookabe.taichoyohou`**（app.json に入れた。App Store Connect に登録したあとは変えられない）
 - 気圧のグラフの帯：計算のまま（その日のいちばん下がる4時間。2hPa 以上下がる日だけ）
+
+---
+
+## 引き継ぎ・次にやること（12/14）
+
+Phase 0〜5 はクラウドの Claude Code で作った。ここからは、オーナーの Windows の PowerShell で動かす Claude Code（フォルダは `ucchan-app-new`）で続ける。
+
+### 今の状態
+
+- Phase 5 まで完了・GitHub（`0KBm/ucchan-app` の `main`）に入っている。Phase 5 の iPhone での確認はまだ
+- Bundle ID は `com.maookabe.taichoyohou`（決定）。アプリ名は Phase 8 で決める（今は `体調予報`）
+- オーナーは Apple Developer Program に登録中（メールが届いたら Phase 6 へ）
+
+### 次にやること
+
+1. オーナーに Phase 5 を iPhone で見てもらう（上の「iPhone で見てほしいところ」）。直すところがあれば直す
+2. Apple Developer Program の登録が済んだら **Phase 6**（SPEC 8章）：
+   - オーナーが別の PowerShell で `npx eas-cli@latest login`（Expo のアカウント）
+   - `npx eas-cli@latest device:create`（iPhone を登録。出てくるリンクを iPhone で開いてプロファイルを入れる）
+   - `npx eas-cli@latest build --profile development --platform ios`（Apple ID のログインと2ファクタのコードはオーナーが入力）
+   - できたアプリを iPhone に入れ、`npx expo start --dev-client --tunnel` でつなぐ
+   - ヘルスケア・天気・気圧計・外出の検出・背景での更新・通知・1日の締め（cond・care・拾いもの・経験値）をつなぐ
+
+### 作業のメモ（ここまでで分かったこと）
+
+- テストは `npm test`（予報・1日の決まり・育ち方・ドット絵 151 枚の見本との一致・動き・音・セッション・くわしく）。音を作り直すときは `npm run sounds`
+- TypeScript 6 では Node の型が自動で入らないので、`scripts/` で Node を使うファイルの先頭に `/// <reference types="node" />` を書く
+- Web で確かめるとき（`npx expo export -p web` など）は、Skia 用に `node_modules/canvaskit-wasm/bin/full/canvaskit.wasm` を `public/` にコピーする（git には入れない）。Web ではタブバーが上に出て画面に重なる（iPhone では下）
+- Web の確かめ用に `#out` `#hidden` `#shy` `#noshy` をアドレスの最後につけると、水槽の場面を決められる（見本と同じ）
+- 水槽の動きは `src/tank/sim.ts`（UI スレッドの worklet）。`'worklet'` のついた関数から、ふつうの関数を呼ばない
+- `npx expo start --tunnel` の前に `npx expo login` が要る（SDK 58）
